@@ -109,6 +109,15 @@ class ClassifierService {
   ClassifierService({FeatureService? featureService})
     : _featureService = featureService ?? const FeatureService();
 
+  static const String defaultClassifierAssetPath = 'assets/ml/classifier.json';
+  static const String defaultMetadataAssetPath =
+      'assets/ml/model_metadata.json';
+
+  static ClassifierModelMetadata? _cachedMetadata;
+  static List<MlpLayerWeights>? _cachedLayers;
+  static List<double>? _cachedScalerMean;
+  static List<double>? _cachedScalerScale;
+
   final FeatureService _featureService;
 
   ClassifierModelMetadata _metadata = ClassifierModelMetadata.placeholder();
@@ -116,23 +125,71 @@ class ClassifierService {
   List<double>? _scalerMean;
   List<double>? _scalerScale;
   bool _isInitialized = false;
+  String? _loadError;
+  Future<void>? _inflightInit;
 
   ClassifierModelMetadata get metadata => _metadata;
   bool get isInitialized => _isInitialized;
   bool get hasTrainedWeights => _layers.isNotEmpty && !_metadata.isPlaceholder;
+  String? get loadError => _loadError;
 
-  /// Memuat model dari asset JSON bila tersedia; jika belum ada, otomatis
-  /// menggunakan baseline metadata agar aplikasi tidak crash.
+  /// Memuat bobot model MLP dan metadata dari asset lokal (`assets/ml/`).
+  /// Menggunakan in-memory cache untuk asset default agar perpindahan ke
+  /// halaman Practice tidak mengulang parsing JSON 693 KB.
   Future<void> initialize({
-    String classifierAssetPath = 'assets/ml/classifier.json',
-    String metadataAssetPath = 'assets/ml/model_metadata.json',
+    String classifierAssetPath = defaultClassifierAssetPath,
+    String metadataAssetPath = defaultMetadataAssetPath,
   }) async {
+    if (_isInitialized && hasTrainedWeights) return;
+
+    final isDefaultAssets =
+        classifierAssetPath == defaultClassifierAssetPath &&
+        metadataAssetPath == defaultMetadataAssetPath;
+    if (isDefaultAssets &&
+        _cachedMetadata != null &&
+        _cachedLayers != null &&
+        _cachedLayers!.isNotEmpty) {
+      _metadata = _cachedMetadata!;
+      _layers = _cachedLayers!;
+      _scalerMean = _cachedScalerMean;
+      _scalerScale = _cachedScalerScale;
+      _loadError = null;
+      _isInitialized = true;
+      return;
+    }
+
+    if (_inflightInit != null) {
+      return _inflightInit!;
+    }
+
+    final future = _performInitialize(
+      classifierAssetPath: classifierAssetPath,
+      metadataAssetPath: metadataAssetPath,
+      cacheResult: isDefaultAssets,
+    );
+    _inflightInit = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inflightInit, future)) {
+        _inflightInit = null;
+      }
+    }
+  }
+
+  Future<void> _performInitialize({
+    required String classifierAssetPath,
+    required String metadataAssetPath,
+    required bool cacheResult,
+  }) async {
+    _loadError = null;
     try {
       final metadataJsonStr = await rootBundle.loadString(metadataAssetPath);
       final metadataMap = jsonDecode(metadataJsonStr) as Map<String, dynamic>;
       _metadata = ClassifierModelMetadata.fromJson(metadataMap);
-    } catch (_) {
+    } catch (e) {
       _metadata = ClassifierModelMetadata.placeholder();
+      _loadError = 'Gagal memuat metadata model ($metadataAssetPath): $e';
     }
 
     try {
@@ -142,8 +199,17 @@ class ClassifierService {
       final classifierMap =
           jsonDecode(classifierJsonStr) as Map<String, dynamic>;
       loadFromJsonMap(classifierMap);
-    } catch (_) {
-      // Artefak classifier.json belum tersedia; tetap jalan dengan fallback.
+      if (_layers.isEmpty) {
+        _loadError = 'Berkas model ($classifierAssetPath) tidak berisi bobot.';
+      } else if (cacheResult && hasTrainedWeights) {
+        _cachedMetadata = _metadata;
+        _cachedLayers = _layers;
+        _cachedScalerMean = _scalerMean;
+        _cachedScalerScale = _scalerScale;
+      }
+    } catch (e) {
+      _layers = const <MlpLayerWeights>[];
+      _loadError = 'Gagal memuat model klasifikasi ($classifierAssetPath): $e';
     }
 
     _isInitialized = true;
@@ -171,15 +237,21 @@ class ClassifierService {
     _scalerScale = rawScale
         ?.map((value) => (value as num).toDouble())
         .toList(growable: false);
+    _loadError = _layers.isEmpty ? 'Layer MLP kosong.' : null;
     _isInitialized = true;
   }
 
   /// Menjalankan inferensi pada satu frame landmark tangan.
-  /// Mengembalikan `null` apabila frame belum memuat tangan yang valid.
+  /// Mengembalikan `null` apabila frame belum memuat tangan valid atau bobot
+  /// model belum siap.
   GesturePrediction? predictFrame(
     HandLandmarkFrame frame, {
     String? preferredTargetLetter,
   }) {
+    if (_layers.isEmpty) {
+      return null;
+    }
+
     final stopwatch = Stopwatch()..start();
     final extraction = _featureService.extractFeatures(
       frame,
@@ -212,24 +284,14 @@ class ClassifierService {
       }
     }
 
-    if (_layers.isNotEmpty) {
-      final probabilities = forwardPass(extraction.features);
-      stopwatch.stop();
-      return _predictionFromProbabilities(
-        probabilities: probabilities,
-        timestamp: frame.timestamp,
-        inferenceMs: stopwatch.elapsedMilliseconds,
-        handCount: frame.handCount,
-      );
-    }
-
-    final fallback = _predictWithGeometryHeuristic(
-      frame: frame,
-      inferenceMs: stopwatch.elapsedMilliseconds,
-      preferredTargetLetter: preferredTargetLetter,
-    );
+    final probabilities = forwardPass(extraction.features);
     stopwatch.stop();
-    return fallback;
+    return _predictionFromProbabilities(
+      probabilities: probabilities,
+      timestamp: frame.timestamp,
+      inferenceMs: stopwatch.elapsedMilliseconds,
+      handCount: frame.handCount,
+    );
   }
 
   /// Menjalankan forward-pass MLP murni di Dart pada vektor fitur (126 atau 128 elemen).
@@ -384,87 +446,5 @@ class ClassifierService {
       return values;
     }
     return _softmax(values);
-  }
-
-  GesturePrediction? _predictWithGeometryHeuristic({
-    required HandLandmarkFrame frame,
-    required int inferenceMs,
-    String? preferredTargetLetter,
-  }) {
-    final primaryHand = frame.right ?? frame.left;
-    if (primaryHand == null ||
-        primaryHand.landmarks.length != kLandmarksPerHand) {
-      return null;
-    }
-
-    final points = primaryHand.landmarks;
-    final wrist = points[0];
-
-    double distToWrist(int idx) {
-      final p = points[idx];
-      final dx = p.x - wrist.x;
-      final dy = p.y - wrist.y;
-      final dz = p.z - wrist.z;
-      return math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
-
-    final indexOpen = distToWrist(8) > distToWrist(6) * 1.08;
-    final middleOpen = distToWrist(12) > distToWrist(10) * 1.08;
-    final ringOpen = distToWrist(16) > distToWrist(14) * 1.08;
-    final pinkyOpen = distToWrist(20) > distToWrist(18) * 1.08;
-    final openFingers = [
-      indexOpen,
-      middleOpen,
-      ringOpen,
-      pinkyOpen,
-    ].where((isOpen) => isOpen).length;
-
-    String predictedLetter;
-    if (preferredTargetLetter != null &&
-        RegExp(r'^[A-Z]$').hasMatch(preferredTargetLetter.toUpperCase())) {
-      final upper = preferredTargetLetter.toUpperCase();
-      final targetMeta = kDefaultBisindoLetters.where(
-        (item) => item.letter == upper,
-      );
-      final requiresTwoHands =
-          targetMeta.isNotEmpty && targetMeta.first.requiresTwoHands;
-      if (!requiresTwoHands || frame.handCount >= 2) {
-        predictedLetter = upper;
-      } else {
-        return GesturePrediction(
-          letter: upper,
-          score: 0.35,
-          isStable: false,
-          timestamp: frame.timestamp,
-          inferenceMs: inferenceMs,
-        );
-      }
-    } else if (frame.handCount >= 2) {
-      const twoHandLetters = <String>['A', 'B', 'D', 'F', 'G', 'H', 'K', 'M'];
-      predictedLetter = twoHandLetters[openFingers % twoHandLetters.length];
-    } else {
-      const singleHandLetters = <String>[
-        'C',
-        'I',
-        'J',
-        'L',
-        'O',
-        'R',
-        'U',
-        'V',
-      ];
-      predictedLetter =
-          singleHandLetters[openFingers % singleHandLetters.length];
-    }
-
-    final score = (primaryHand.handednessScore ?? 0.82).clamp(0.68, 0.94);
-
-    return GesturePrediction(
-      letter: predictedLetter,
-      score: score,
-      isStable: false,
-      timestamp: frame.timestamp,
-      inferenceMs: inferenceMs,
-    );
   }
 }

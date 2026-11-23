@@ -41,6 +41,7 @@ class _LoginViewState extends State<LoginView> {
     final ok = await auth.signInWithPassword(
       email: _emailController.text.trim(),
       password: _passwordController.text,
+      rememberMe: _rememberMe,
     );
     if (!ok || !mounted) return;
     context.go(AppRoutes.home);
@@ -222,41 +223,6 @@ class _LoginViewState extends State<LoginView> {
                     expand: true,
                     height: 46,
                     onPressed: _submit,
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: auth.isLoading ? null : auth.signInPlaceholder,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 42),
-                    ),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: const Text('Lanjut (placeholder)'),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      const Expanded(child: Divider()),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          'Opsi Lainnya',
-                          style: AppTextStyles.labelSm.copyWith(
-                            color: scheme.outline,
-                          ),
-                        ),
-                      ),
-                      const Expanded(child: Divider()),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  const AuthDisabledActionButton(
-                    icon: Icons.g_mobiledata_rounded,
-                    label: 'Lanjut dengan Google',
-                  ),
-                  const SizedBox(height: 8),
-                  const AuthDisabledActionButton(
-                    icon: Icons.videocam_outlined,
-                    label: 'Coba Mode Tamu',
                   ),
                 ],
               ),

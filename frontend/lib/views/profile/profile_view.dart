@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../controllers/auth_controller.dart';
 import '../../controllers/progress_controller.dart';
+import '../../controllers/settings_controller.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_colors.dart';
@@ -19,9 +20,21 @@ class ProfileView extends StatefulWidget {
 
 class _ProfileViewState extends State<ProfileView> {
   ProfileSettingsTab _selectedTab = ProfileSettingsTab.aiCamera;
-  bool _mirrorCameraPreview = true;
-  bool _showLandmarkOverlay = true;
-  bool _showTextFeedbackBanner = true;
+  bool _localMirrorCameraPreview = true;
+  bool _localShowLandmarkOverlay = true;
+  bool _localShowTextFeedbackBanner = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final progressCtrl = context.read<ProgressController>();
+      if (!progressCtrl.isLoading) {
+        progressCtrl.refreshAll();
+      }
+    });
+  }
 
   Future<void> _confirmAndSignOut(BuildContext context) async {
     final authCtrl = context.read<AuthController>();
@@ -60,7 +73,39 @@ class _ProfileViewState extends State<ProfileView> {
 
     final authCtrl = context.watch<AuthController>();
     final progressCtrl = context.watch<ProgressController>();
+    final settingsCtrl = context.watch<SettingsController?>();
     final horizontalPad = layoutSize == AppLayoutSize.compact ? 16.0 : 24.0;
+
+    final mirrorCameraPreview =
+        settingsCtrl?.mirrorCameraPreview ?? _localMirrorCameraPreview;
+    final showLandmarkOverlay =
+        settingsCtrl?.showLandmarkOverlay ?? _localShowLandmarkOverlay;
+    final showTextFeedbackBanner =
+        settingsCtrl?.showTextFeedbackBanner ?? _localShowTextFeedbackBanner;
+
+    void onMirrorChanged(bool val) {
+      if (settingsCtrl != null) {
+        settingsCtrl.setMirrorCameraPreview(val);
+      } else {
+        setState(() => _localMirrorCameraPreview = val);
+      }
+    }
+
+    void onOverlayChanged(bool val) {
+      if (settingsCtrl != null) {
+        settingsCtrl.setShowLandmarkOverlay(val);
+      } else {
+        setState(() => _localShowLandmarkOverlay = val);
+      }
+    }
+
+    void onFeedbackBannerChanged(bool val) {
+      if (settingsCtrl != null) {
+        settingsCtrl.setShowTextFeedbackBanner(val);
+      } else {
+        setState(() => _localShowTextFeedbackBanner = val);
+      }
+    }
 
     return Scaffold(
       backgroundColor: ext.surfaceCanvas,
@@ -117,19 +162,16 @@ class _ProfileViewState extends State<ProfileView> {
                           flex: 6,
                           child: ProfileSettingsPanel(
                             selectedTab: _selectedTab,
-                            mirrorCameraPreview: _mirrorCameraPreview,
-                            showLandmarkOverlay: _showLandmarkOverlay,
-                            showTextFeedbackBanner: _showTextFeedbackBanner,
+                            mirrorCameraPreview: mirrorCameraPreview,
+                            showLandmarkOverlay: showLandmarkOverlay,
+                            showTextFeedbackBanner: showTextFeedbackBanner,
                             displayName: authCtrl.displayName,
                             userEmail: authCtrl.userEmail,
                             onSelectTab: (tab) =>
                                 setState(() => _selectedTab = tab),
-                            onMirrorChanged: (val) =>
-                                setState(() => _mirrorCameraPreview = val),
-                            onOverlayChanged: (val) =>
-                                setState(() => _showLandmarkOverlay = val),
-                            onFeedbackBannerChanged: (val) =>
-                                setState(() => _showTextFeedbackBanner = val),
+                            onMirrorChanged: onMirrorChanged,
+                            onOverlayChanged: onOverlayChanged,
+                            onFeedbackBannerChanged: onFeedbackBannerChanged,
                             onOpenAbout: () => context.push(AppRoutes.about),
                             onLogout: () => _confirmAndSignOut(context),
                           ),
@@ -148,18 +190,15 @@ class _ProfileViewState extends State<ProfileView> {
                     const SizedBox(height: 20),
                     ProfileSettingsPanel(
                       selectedTab: _selectedTab,
-                      mirrorCameraPreview: _mirrorCameraPreview,
-                      showLandmarkOverlay: _showLandmarkOverlay,
-                      showTextFeedbackBanner: _showTextFeedbackBanner,
+                      mirrorCameraPreview: mirrorCameraPreview,
+                      showLandmarkOverlay: showLandmarkOverlay,
+                      showTextFeedbackBanner: showTextFeedbackBanner,
                       displayName: authCtrl.displayName,
                       userEmail: authCtrl.userEmail,
                       onSelectTab: (tab) => setState(() => _selectedTab = tab),
-                      onMirrorChanged: (val) =>
-                          setState(() => _mirrorCameraPreview = val),
-                      onOverlayChanged: (val) =>
-                          setState(() => _showLandmarkOverlay = val),
-                      onFeedbackBannerChanged: (val) =>
-                          setState(() => _showTextFeedbackBanner = val),
+                      onMirrorChanged: onMirrorChanged,
+                      onOverlayChanged: onOverlayChanged,
+                      onFeedbackBannerChanged: onFeedbackBannerChanged,
                       onOpenAbout: () => context.push(AppRoutes.about),
                       onLogout: () => _confirmAndSignOut(context),
                     ),

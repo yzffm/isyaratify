@@ -18,11 +18,16 @@ extension type _JSHandTrackingBridge._(JSObject _) implements JSObject {
   external void start(JSFunction onFrameJson, JSFunction onError);
   external void stop();
   external void dispose();
+  external void setDisplayOptions(
+    JSBoolean mirrorPreview,
+    JSBoolean showOverlay,
+  );
 }
 
 /// Implementasi Web (`getUserMedia` + MediaPipe Tasks Vision JS via JS interop,
 /// `web/hand_tracking_web.js`).
-class WebHandTrackingService implements HandTrackingService {
+class WebHandTrackingService
+    implements HandTrackingService, HandTrackingDisplayConfigurable {
   WebHandTrackingService() : _viewId = _nextId++ {
     _registerViewFactory();
   }
@@ -136,6 +141,19 @@ class WebHandTrackingService implements HandTrackingService {
   @override
   Widget buildPreview(BuildContext context) {
     return HtmlElementView(viewType: _viewType);
+  }
+
+  @override
+  void applyDisplayOptions({
+    required bool mirrorPreview,
+    required bool showLandmarkOverlay,
+  }) {
+    try {
+      _jsBridge?.setDisplayOptions(
+        mirrorPreview.toJS,
+        showLandmarkOverlay.toJS,
+      );
+    } catch (_) {}
   }
 
   HandTrackingException _mapJsError(Object error) {

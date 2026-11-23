@@ -6,6 +6,7 @@ import '../models/attempt_model.dart';
 import '../models/letter_model.dart';
 import '../models/progress_model.dart';
 import '../models/quest_model.dart';
+import '../models/sign_media_model.dart';
 import '../platform/http_client_platform.dart';
 
 class AuthSession {
@@ -18,12 +19,32 @@ class AuthSession {
     this.isLocalDemo = false,
   });
 
+  factory AuthSession.fromJson(Map<String, dynamic> json) {
+    return AuthSession(
+      userId: (json['user_id'] as String?) ?? '',
+      email: (json['email'] as String?) ?? '',
+      displayName: (json['display_name'] as String?) ?? 'Pembelajar BISINDO',
+      accessToken: json['access_token'] as String?,
+      refreshToken: json['refresh_token'] as String?,
+      isLocalDemo: json['is_local_demo'] == true,
+    );
+  }
+
   final String userId;
   final String email;
   final String displayName;
   final String? accessToken;
   final String? refreshToken;
   final bool isLocalDemo;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'user_id': userId,
+    'email': email,
+    'display_name': displayName,
+    if (accessToken != null) 'access_token': accessToken,
+    if (refreshToken != null) 'refresh_token': refreshToken,
+    'is_local_demo': isLocalDemo,
+  };
 }
 
 /// Service utama untuk komunikasi ke Supabase Auth, PostgREST, dan RPC
@@ -183,12 +204,22 @@ class SupabaseService {
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
-    if (data['access_token'] is String) {
+    final sessionObj = data['session'] as Map<String, dynamic>?;
+    final hasAccessToken =
+        (data['access_token'] is String &&
+            (data['access_token'] as String).isNotEmpty) ||
+        (sessionObj != null &&
+            sessionObj['access_token'] is String &&
+            (sessionObj['access_token'] as String).isNotEmpty);
+
+    if (hasAccessToken) {
       final session = _parseAuthSession(data, fallbackEmail: normalizedEmail);
       _session = session;
       return session;
     }
 
+    // Langsung autentikasi setelah pendaftaran (opsi Confirm email dimatikan
+    // pada konfigurasi Supabase Auth Dashboard).
     return signInWithPassword(email: normalizedEmail, password: password);
   }
 
@@ -217,6 +248,73 @@ class SupabaseService {
     return session;
   }
 
+  /// Memulihkan sesi tersimpan (dari penyimpanan lokal perangkat).
+  void restoreSession(AuthSession session) {
+    _session = session;
+  }
+
+  /// Memperbarui JWT akses menggunakan `refresh_token` ketika sesi kedaluwarsa.
+  Future<AuthSession?> refreshAccessToken() async {
+    final current = _session;
+    final refreshToken = current?.refreshToken;
+    if (!isRemoteConfigured ||
+        current == null ||
+        current.isLocalDemo ||
+        refreshToken == null ||
+        refreshToken.isEmpty) {
+      return null;
+    }
+
+    try {
+      final uri = _buildUri('/auth/v1/token', const <String, String>{
+        'grant_type': 'refresh_token',
+      });
+      final response = await _httpClient.request(
+        method: 'POST',
+        uri: uri,
+        headers: _buildHeaders(includeAuth: false),
+        body: jsonEncode(<String, dynamic>{'refresh_token': refreshToken}),
+      );
+      if (!response.isSuccess) {
+        return null;
+      }
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final refreshed = _parseAuthSession(data, fallbackEmail: current.email);
+      _session = refreshed;
+      return refreshed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Menjalankan HTTP request terautentikasi dengan 1 kali auto-refresh JWT
+  /// apabila server mengembalikan HTTP 401.
+  Future<HttpResponseData> _requestAuthorized({
+    required String method,
+    required Uri uri,
+    String? body,
+    bool includeAuth = true,
+  }) async {
+    var response = await _httpClient.request(
+      method: method,
+      uri: uri,
+      headers: _buildHeaders(includeAuth: includeAuth),
+      body: body,
+    );
+    if (includeAuth && response.statusCode == 401 && _canCallRemoteWithAuth) {
+      final refreshed = await refreshAccessToken();
+      if (refreshed != null) {
+        response = await _httpClient.request(
+          method: method,
+          uri: uri,
+          headers: _buildHeaders(includeAuth: true),
+          body: body,
+        );
+      }
+    }
+    return response;
+  }
+
   Future<void> signOut() async {
     if (_canCallRemoteWithAuth) {
       try {
@@ -230,8 +328,18 @@ class SupabaseService {
     _session = null;
   }
 
+  /// Asal data kamus terakhir (remote Supabase REST vs fallback lokal), agar
+  /// UI dapat menampilkan sumber data secara transparan (tidak senyap).
+  DataSource lastLettersSource = DataSource.unknown;
+
+  /// Alasan singkat terakhir fallback lokal dipakai (null bila remote sukses).
+  String? lastLettersFallbackReason;
+
   Future<List<LetterModel>> fetchLetters() async {
     if (!isRemoteConfigured) {
+      lastLettersSource = DataSource.localFallback;
+      lastLettersFallbackReason =
+          'Supabase belum dikonfigurasi (SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY).';
       return kDefaultBisindoLetters;
     }
     try {
@@ -245,17 +353,29 @@ class SupabaseService {
         headers: _buildHeaders(includeAuth: _canCallRemoteWithAuth),
       );
       if (!response.isSuccess) {
+        lastLettersSource = DataSource.localFallback;
+        lastLettersFallbackReason =
+            'Supabase /rest/v1/letters mengembalikan status ${response.statusCode}.';
         return kDefaultBisindoLetters;
       }
       final rows = jsonDecode(response.body) as List<dynamic>;
       if (rows.isEmpty) {
+        lastLettersSource = DataSource.localFallback;
+        lastLettersFallbackReason =
+            'Supabase mengembalikan 0 baris (periksa login/RLS tabel letters).';
         return kDefaultBisindoLetters;
       }
+      lastLettersSource = DataSource.remoteApi;
+      lastLettersFallbackReason = null;
       return rows
           .whereType<Map<String, dynamic>>()
           .map(LetterModel.fromJson)
           .toList(growable: false);
-    } catch (_) {
+    } catch (e) {
+      lastLettersSource = DataSource.localFallback;
+      lastLettersFallbackReason = e is ApiException
+          ? e.message
+          : 'Gagal memuat letters dari Supabase.';
       return kDefaultBisindoLetters;
     }
   }
@@ -583,15 +703,17 @@ class SupabaseService {
     if (_canCallRemoteWithAuth) {
       try {
         final uri = _buildUri('/rest/v1/rpc/record_practice_attempt');
-        final response = await _httpClient.request(
+        final response = await _requestAuthorized(
           method: 'POST',
           uri: uri,
-          headers: _buildHeaders(),
           body: jsonEncode(attempt.toRpcPayload()),
         );
         if (response.isSuccess) {
           final map = jsonDecode(response.body) as Map<String, dynamic>;
-          final result = AttemptSubmissionResult.fromJson(map);
+          final result = AttemptSubmissionResult.fromJson(
+            map,
+            syncedToRemote: true,
+          );
           _localProgress = UserProgressModel(
             userId: _session!.userId,
             xp: result.newXp,
@@ -605,12 +727,19 @@ class SupabaseService {
           return result;
         }
       } catch (_) {}
+      // Gagal mengirim ke remote meski pengguna terautentikasi: simpan sementara
+      // di state lokal dan tandai `syncedToRemote: false` agar SyncService
+      // mengantrekannya untuk sinkronisasi ulang saat koneksi pulih.
+      return _applyLocalAttempt(attempt, syncedToRemote: false);
     }
 
-    return _applyLocalAttempt(attempt);
+    return _applyLocalAttempt(attempt, syncedToRemote: false);
   }
 
-  AttemptSubmissionResult _applyLocalAttempt(PracticeAttemptModel attempt) {
+  AttemptSubmissionResult _applyLocalAttempt(
+    PracticeAttemptModel attempt, {
+    bool syncedToRemote = false,
+  }) {
     final xpEarned = attempt.isCorrect
         ? (attempt.targetLetter != null && attempt.targetLetter!.isNotEmpty
               ? 15
@@ -633,11 +762,16 @@ class SupabaseService {
           );
       final nextAttempts = prev.totalAttempts + 1;
       final nextCorrect = prev.correctAttempts + (attempt.isCorrect ? 1 : 0);
-      final nextBestConf = attempt.confidence > prev.bestConfidence
+      final nextBestConf =
+          attempt.isCorrect && attempt.confidence > prev.bestConfidence
           ? attempt.confidence
           : prev.bestConfidence;
+      // Selaras dengan aturan SQL `private.process_practice_attempt`:
+      // dikuasai bila benar >= 2x dengan confidence >= 0.70, atau 1x >= 0.85.
       isMasteredNow =
-          prev.isMastered || (nextCorrect >= 3 && nextBestConf >= 0.65);
+          prev.isMastered ||
+          (attempt.isCorrect && attempt.confidence >= 0.85) ||
+          (nextCorrect >= 2 && nextBestConf >= 0.70);
 
       _localMastery[letterKey] = LetterMasteryModel(
         letter: letterKey,
@@ -727,6 +861,7 @@ class SupabaseService {
       currentStreak: nextStreak,
       isLetterMastered: isMasteredNow,
       masteredLettersCount: masteredCount,
+      syncedToRemote: syncedToRemote,
       completedQuests: completedQuests,
       earnedBadges: const <EarnedBadgeSummary>[],
     );
@@ -736,19 +871,29 @@ class SupabaseService {
     Map<String, dynamic> data, {
     required String fallbackEmail,
   }) {
-    final userObj = data['user'] as Map<String, dynamic>? ?? data;
+    final sessionObj = data['session'] as Map<String, dynamic>?;
+    final userObj =
+        (data['user'] as Map<String, dynamic>?) ??
+        (sessionObj?['user'] as Map<String, dynamic>?) ??
+        data;
     final userMeta =
         userObj['user_metadata'] as Map<String, dynamic>? ?? const {};
     final email = (userObj['email'] as String?) ?? fallbackEmail;
     final displayName =
         (userMeta['display_name'] as String?) ?? email.split('@').first;
+    final accessToken =
+        (data['access_token'] as String?) ??
+        (sessionObj?['access_token'] as String?);
+    final refreshToken =
+        (data['refresh_token'] as String?) ??
+        (sessionObj?['refresh_token'] as String?);
 
     return AuthSession(
       userId: (userObj['id'] as String?) ?? 'unknown-user',
       email: email,
       displayName: displayName,
-      accessToken: data['access_token'] as String?,
-      refreshToken: data['refresh_token'] as String?,
+      accessToken: accessToken,
+      refreshToken: refreshToken,
     );
   }
 
@@ -763,7 +908,15 @@ class SupabaseService {
             decoded['message'] ??
             decoded['error'];
         if (msg is String && msg.trim().isNotEmpty) {
-          return msg.trim();
+          final clean = msg.trim();
+          final lower = clean.toLowerCase();
+          if (lower.contains('user already registered')) {
+            return 'Email ini sudah terdaftar. Silakan masuk melalui halaman Login.';
+          }
+          if (lower.contains('invalid login credentials')) {
+            return 'Email atau kata sandi salah. Periksa kembali data Anda.';
+          }
+          return clean;
         }
       }
     } catch (_) {}

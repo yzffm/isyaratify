@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
+
 import '../../core/layout/breakpoints.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_colors.dart';
@@ -8,10 +9,39 @@ import '../brand/brand_logo.dart';
 import 'sidebar_nav.dart';
 import 'top_bar.dart';
 
+const List<String> _kCompactNavRoutes = [
+  AppRoutes.home,
+  AppRoutes.dictionary,
+  AppRoutes.practice,
+  AppRoutes.quest,
+  AppRoutes.profile,
+];
+
+/// Memetakan lokasi URI saat ini ke indeks tab bottom bar mobile (`0..4`).
+int resolveCompactNavIndex(String location) {
+  switch (location) {
+    case AppRoutes.home:
+      return 0;
+    case AppRoutes.dictionary:
+      return 1;
+    case AppRoutes.practice:
+      return 2;
+    case AppRoutes.quest:
+    case AppRoutes.leaderboard:
+      return 3;
+    case AppRoutes.profile:
+    case AppRoutes.progress:
+    case AppRoutes.about:
+      return 4;
+    default:
+      return 0;
+  }
+}
+
 /// Kerangka navigasi persisten aplikasi untuk halaman terautentikasi:
 /// - Desktop (`>= 1100`): Sidebar kiri penuh + TopBar
 /// - Tablet (`700 .. < 1100`): NavigationRail ringkas + TopBar
-/// - Mobile (`< 700`): TopBar dengan tombol Drawer + Drawer samping
+/// - Mobile (`< 700`): TopBar dengan tombol Drawer + Drawer samping + GNav bawah
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.location, required this.child});
 
@@ -31,6 +61,7 @@ class _AppShellState extends State<AppShell> {
     final ext = IsyaratifyColors.of(context);
     final scheme = Theme.of(context).colorScheme;
     final selectedIndex = resolveNavIndex(widget.location);
+    final compactIndex = resolveCompactNavIndex(widget.location);
 
     return Scaffold(
       key: _scaffoldKey,
@@ -43,33 +74,56 @@ class _AppShellState extends State<AppShell> {
               ),
             )
           : null,
-        bottomNavigationBar: layoutSize == AppLayoutSize.compact
-          ? Container(
-              color: const Color(0xFF1E1E2C), 
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-                child: GNav(
-                  backgroundColor: const Color(0xFF1E1E2C),
-                  color: Colors.white54,
-                  activeColor: Colors.white,
-                  tabBackgroundColor: const Color(0xFF434371),
-                  gap: 8,
-                  padding: const EdgeInsets.all(12),
-                  selectedIndex: selectedIndex, 
-                  tabs: const [
-                    GButton(icon: Icons.grid_view_rounded, text: 'Dashboard'),
-                    GButton(icon: Icons.menu_book_rounded, text: 'Kamus'),
-                    GButton(icon: Icons.videocam_rounded, text: 'Latihan'),
-                    GButton(icon: Icons.person_rounded, text: 'Profil'),
-                  ],
-                  onTabChange: (index) {
-                    switch (index) {
-                      case 0: context.go('/home'); break;
-                      case 1: context.go('/dictionary'); break;
-                      case 2: context.go('/practice'); break;
-                      case 3: context.go('/profile'); break;
-                    }
-                  },
+      bottomNavigationBar: layoutSize == AppLayoutSize.compact
+          ? DecoratedBox(
+              key: const ValueKey('mobile_bottom_nav'),
+              decoration: BoxDecoration(
+                color: ext.surfaceCard,
+                border: Border(top: BorderSide(color: ext.borderSubtle)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: GNav(
+                    backgroundColor: ext.surfaceCard,
+                    color: scheme.onSurfaceVariant,
+                    activeColor: scheme.primary,
+                    tabBackgroundColor: ext.primaryFixed,
+                    gap: 6,
+                    iconSize: 22,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    selectedIndex: compactIndex,
+                    tabs: const [
+                      GButton(icon: Icons.grid_view_rounded, text: 'Beranda'),
+                      GButton(icon: Icons.menu_book_rounded, text: 'Kamus'),
+                      GButton(icon: Icons.videocam_rounded, text: 'Latihan'),
+                      GButton(icon: Icons.military_tech_rounded, text: 'Misi'),
+                      GButton(icon: Icons.person_rounded, text: 'Profil'),
+                    ],
+                    onTabChange: (index) {
+                      if (index < 0 || index >= _kCompactNavRoutes.length) {
+                        return;
+                      }
+                      final target = _kCompactNavRoutes[index];
+                      if (widget.location != target) {
+                        context.go(target);
+                      }
+                    },
+                  ),
                 ),
               ),
             )

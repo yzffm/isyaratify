@@ -38,7 +38,8 @@ class _FakeAuthController extends ChangeNotifier implements AuthController {
   Future<bool> signUp({
     required String email,
     required String password,
-    String? displayName,
+    required String displayName,
+    bool rememberMe = true,
   }) async => true;
 
   @override

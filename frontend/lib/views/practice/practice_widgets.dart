@@ -225,18 +225,21 @@ class PracticeCameraStage extends StatelessWidget {
     required this.controller,
     required this.stageHeight,
     required this.statusMessage,
+    this.showFeedbackBanner = true,
   });
 
   final PracticeController controller;
   final double stageHeight;
   final String statusMessage;
+  final bool showFeedbackBanner;
 
   @override
   Widget build(BuildContext context) {
     final ext = IsyaratifyColors.of(context);
     final prediction = controller.latestPrediction;
     final isReady = controller.status == PracticeStatus.ready;
-    final hasLowScore = prediction != null && prediction.score < 0.60;
+    final hasLowScore =
+        prediction != null && prediction.score < controller.confidenceThreshold;
 
     final String liveBannerText;
     final Color liveBannerColor;
@@ -305,7 +308,7 @@ class PracticeCameraStage extends StatelessWidget {
                         highlight: prediction.isStable,
                       ),
                     ),
-                  if (isReady)
+                  if (isReady && showFeedbackBanner)
                     Positioned(
                       left: 12,
                       right: 12,
@@ -467,6 +470,7 @@ class PracticeAnalysisSidebar extends StatelessWidget {
         _LivePredictionCard(
           prediction: prediction,
           targetLetter: controller.targetLetter,
+          confidenceThreshold: controller.confidenceThreshold,
         ),
         const SizedBox(height: 16),
         _SessionTelemetryCard(
@@ -803,17 +807,20 @@ class _LivePredictionCard extends StatelessWidget {
   const _LivePredictionCard({
     required this.prediction,
     required this.targetLetter,
+    required this.confidenceThreshold,
   });
 
   final GesturePrediction? prediction;
   final String? targetLetter;
+  final double confidenceThreshold;
 
   @override
   Widget build(BuildContext context) {
     final ext = IsyaratifyColors.of(context);
     final scheme = Theme.of(context).colorScheme;
     final pct = prediction == null ? 0 : (prediction!.score * 100).round();
-    final isLowScore = prediction != null && prediction!.score < 0.60;
+    final isLowScore =
+        prediction != null && prediction!.score < confidenceThreshold;
     final matchesTarget =
         targetLetter != null &&
         prediction != null &&

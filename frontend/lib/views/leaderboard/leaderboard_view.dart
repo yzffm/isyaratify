@@ -81,6 +81,18 @@ class _LeaderboardViewState extends State<LeaderboardView> {
   String _searchQuery = '';
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final progressCtrl = context.read<ProgressController>();
+      if (!progressCtrl.isLoading) {
+        progressCtrl.refreshAll();
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();

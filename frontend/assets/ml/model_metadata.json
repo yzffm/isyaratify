@@ -63,8 +63,11 @@
     "X",
     "Y"
   ],
-  "dataset_version": "unimal-bisindo-9070-clean",
-  "test_accuracy": 0.9576,
-  "macro_f1": 0.9572,
+  "dataset_version": "unimal-plus-umn-bisindo-9351-clean",
+  "test_samples": 1478,
+  "test_accuracy": 0.9878,
+  "macro_f1": 0.9815,
+  "baseline_unimal_mlp_accuracy": 0.9576,
+  "baseline_unimal_rf_accuracy": 0.9454,
   "checksum_sha256": "4e1705c43afeaa7989f90573b4c7e8a202cec0f8b5692814a465b44ca298c162"
 }

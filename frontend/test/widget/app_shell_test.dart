@@ -9,6 +9,7 @@ import 'package:isyaratify/models/hand_landmark_model.dart';
 import 'package:isyaratify/services/hand_tracking_service.dart';
 import 'package:isyaratify/widgets/brand/brand_logo.dart';
 import 'package:isyaratify/widgets/shell/app_shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _NoopTrackingService implements HandTrackingService {
   @override
@@ -29,6 +30,10 @@ class _NoopTrackingService implements HandTrackingService {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
   test('AppTheme.light menyertakan IsyaratifyColors dan PlusJakartaSans', () {
     final theme = AppTheme.light();
     final ext = theme.extension<IsyaratifyColors>();
@@ -120,12 +125,53 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.byKey(const ValueKey('mobile_bottom_nav')), findsOneWidget);
       expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
       await tester.tap(find.byIcon(Icons.menu_rounded));
       await tester.pumpAndSettle();
 
       expect(find.text('Tentang Tim Pengembang'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'AppShell mobile GNav aman untuk seluruh rute (/quest, /leaderboard, /profile, /progress, /about)',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      const routes = [
+        AppRoutes.home,
+        AppRoutes.dictionary,
+        AppRoutes.practice,
+        AppRoutes.quest,
+        AppRoutes.leaderboard,
+        AppRoutes.profile,
+        AppRoutes.progress,
+        AppRoutes.about,
+      ];
+
+      for (final route in routes) {
+        final idx = resolveCompactNavIndex(route);
+        expect(idx, inInclusiveRange(0, 4));
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: AppShell(
+              location: route,
+              child: Center(child: Text('Rute $route')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Rute $route'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
     },
   );
 
@@ -145,7 +191,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Lanjut (placeholder)'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'nama@email.com'),
+      'uji@isyaratify.local',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Minimal 6 karakter'),
+      'rahasia123',
+    );
+    await tester.tap(find.text('Masuk Sekarang'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tentang Tim Pengembang'));

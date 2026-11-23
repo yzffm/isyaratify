@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +12,7 @@ import '../../core/layout/breakpoints.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/letter_model.dart';
+import '../../services/sync_service.dart';
 import '../../widgets/common/state_views.dart';
 import 'dashboard_widgets.dart';
 
@@ -30,6 +33,17 @@ class _DashboardViewState extends State<DashboardView> {
       final dictionary = context.read<DictionaryController>();
       final progress = context.read<ProgressController>();
       final quest = context.read<QuestController>();
+      final sync = context.read<SyncService?>();
+      if (sync != null && sync.pendingCount > 0) {
+        unawaited(
+          sync.flushPendingAttempts().then((flushed) {
+            if (flushed > 0 && mounted) {
+              progress.refreshAll();
+              quest.loadQuests();
+            }
+          }),
+        );
+      }
       if (!dictionary.isLoading) {
         dictionary.loadDictionary();
       }

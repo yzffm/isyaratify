@@ -162,27 +162,6 @@ class _RegisterViewState extends State<RegisterView> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const AuthDisabledActionButton(
-                    icon: Icons.g_mobiledata_rounded,
-                    label: 'Daftar dengan Google',
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      const Expanded(child: Divider()),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          'atau daftar dengan email',
-                          style: AppTextStyles.bodySm.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const Expanded(child: Divider()),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   const AuthFieldLabel(label: 'Nama Lengkap'),
                   TextFormField(
                     controller: _nameController,

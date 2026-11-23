@@ -23,6 +23,22 @@ class QuestView extends StatefulWidget {
 class _QuestViewState extends State<QuestView> {
   QuestFilter _selectedFilter = QuestFilter.all;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final questCtrl = context.read<QuestController>();
+      final progressCtrl = context.read<ProgressController>();
+      if (!questCtrl.isLoading) {
+        questCtrl.loadQuests();
+      }
+      if (!progressCtrl.isLoading) {
+        progressCtrl.refreshAll();
+      }
+    });
+  }
+
   Future<void> _refreshAll(BuildContext context) async {
     final questCtrl = context.read<QuestController>();
     final progressCtrl = context.read<ProgressController>();

@@ -125,12 +125,16 @@ class AttemptSubmissionResult {
     required this.currentStreak,
     required this.isLetterMastered,
     required this.masteredLettersCount,
+    this.syncedToRemote = true,
     List<CompletedQuestSummary> completedQuests = const [],
     List<EarnedBadgeSummary> earnedBadges = const [],
   }) : completedQuests = List.unmodifiable(completedQuests),
        earnedBadges = List.unmodifiable(earnedBadges);
 
-  factory AttemptSubmissionResult.fromJson(Map<String, Object?> json) {
+  factory AttemptSubmissionResult.fromJson(
+    Map<String, Object?> json, {
+    bool syncedToRemote = true,
+  }) {
     int intField(String key, [int fallback = 0]) {
       final v = json[key];
       return v is num ? v.toInt() : fallback;
@@ -173,6 +177,7 @@ class AttemptSubmissionResult {
       currentStreak: intField('current_streak', 1),
       isLetterMastered: json['is_letter_mastered'] == true,
       masteredLettersCount: intField('mastered_letters_count'),
+      syncedToRemote: syncedToRemote,
       completedQuests: quests,
       earnedBadges: badges,
     );
@@ -188,6 +193,7 @@ class AttemptSubmissionResult {
   final int currentStreak;
   final bool isLetterMastered;
   final int masteredLettersCount;
+  final bool syncedToRemote;
   final List<CompletedQuestSummary> completedQuests;
   final List<EarnedBadgeSummary> earnedBadges;
 }

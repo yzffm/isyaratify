@@ -23,3 +23,13 @@ abstract interface class HandTrackingService {
   /// Membangun widget preview kamera platform.
   Widget buildPreview(BuildContext context);
 }
+
+/// Kontrak opsional untuk adapter kamera yang mendukung preferensi tampilan
+/// pratinjau (mirror preview & overlay 21 titik landmark) secara dinamis.
+abstract interface class HandTrackingDisplayConfigurable
+    implements HandTrackingService {
+  void applyDisplayOptions({
+    required bool mirrorPreview,
+    required bool showLandmarkOverlay,
+  });
+}

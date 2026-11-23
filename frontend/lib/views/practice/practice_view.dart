@@ -7,12 +7,17 @@ import 'package:showcaseview/showcaseview.dart';
 
 import '../../controllers/dictionary_controller.dart';
 import '../../controllers/practice_controller.dart';
+import '../../controllers/progress_controller.dart';
+import '../../controllers/quest_controller.dart';
+import '../../controllers/settings_controller.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/utils/confetti_helper.dart';
 import '../../models/letter_model.dart';
 import '../../platform/hand_tracking_platform.dart';
+import '../../services/classifier_service.dart';
 import '../../services/hand_tracking_service.dart';
 import '../../services/supabase_service.dart';
 import '../../services/sync_service.dart';
@@ -39,16 +44,34 @@ class PracticeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final supabase = context.read<SupabaseService?>();
+    final classifier = context.read<ClassifierService?>();
     final sync = context.read<SyncService?>();
+    final progress = context.read<ProgressController?>();
+    final quest = context.read<QuestController?>();
+    final dictionary = context.read<DictionaryController?>();
+
+    void refreshGlobalState() {
+      if (progress != null && !progress.isLoading) {
+        unawaited(progress.refreshAll());
+      }
+      if (quest != null && !quest.isLoading) {
+        unawaited(quest.loadQuests());
+      }
+      if (dictionary != null && !dictionary.isLoading) {
+        unawaited(dictionary.loadDictionary());
+      }
+    }
 
     return ChangeNotifierProvider<PracticeController>(
       create: (_) =>
           (controllerFactory?.call() ??
                 PracticeController(
                   serviceFactory(),
+                  classifierService: classifier,
                   supabaseService: supabase,
                   syncService: sync,
                   initialTargetLetter: initialTargetLetter,
+                  onAttemptRecorded: refreshGlobalState,
                 ))
             ..initialize(),
       child: const _PracticeBody(),
@@ -70,6 +93,7 @@ class _PracticeBodyState extends State<_PracticeBody> {
   final GlobalKey _cameraTourKey = GlobalKey();
   final GlobalKey _letterStripTourKey = GlobalKey();
   final GlobalKey _sidebarTourKey = GlobalKey();
+  int _lastHandledCelebrationNonce = 0;
 
   @override
   void initState() {
@@ -138,10 +162,28 @@ class _PracticeBodyState extends State<_PracticeBody> {
   Widget build(BuildContext context) {
     final c = context.watch<PracticeController>();
     final dictionary = context.watch<DictionaryController?>();
+    final settings = context.watch<SettingsController?>();
     final letters = dictionary?.allLetters ?? kDefaultBisindoLetters;
     final ext = IsyaratifyColors.of(context);
     final layout = AppBreakpoints.of(context);
     final isWide = layout == AppLayoutSize.expanded;
+
+    final mirrorPreview = settings?.mirrorCameraPreview ?? true;
+    final showLandmarkOverlay = settings?.showLandmarkOverlay ?? true;
+    final showTextFeedbackBanner = settings?.showTextFeedbackBanner ?? true;
+    c.applyDisplayOptions(
+      mirrorPreview: mirrorPreview,
+      showLandmarkOverlay: showLandmarkOverlay,
+    );
+
+    if (c.celebrationNonce != _lastHandledCelebrationNonce) {
+      _lastHandledCelebrationNonce = c.celebrationNonce;
+      final isBig = c.lastCelebrationIsBig;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ConfettiHelper.celebrate(context, big: isBig);
+      });
+    }
 
     final statusMessage = switch (c.status) {
       PracticeStatus.idle => c.message ?? 'Kamera belum aktif.',
@@ -193,6 +235,7 @@ class _PracticeBodyState extends State<_PracticeBody> {
                 ? 340
                 : 260,
             statusMessage: statusMessage,
+            showFeedbackBanner: showTextFeedbackBanner,
           ),
         ),
         const SizedBox(height: 16),

@@ -85,7 +85,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Segera hadir'), findsNWidgets(2));
+    expect(find.text('Segera hadir'), findsNothing);
+    expect(find.text('Lanjut (placeholder)'), findsNothing);
 
     await tester.tap(find.text('Masuk Sekarang'));
     await tester.pumpAndSettle();

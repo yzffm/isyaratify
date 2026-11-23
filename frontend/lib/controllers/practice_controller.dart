@@ -23,6 +23,7 @@ class PracticeController extends ChangeNotifier {
     SupabaseService? supabaseService,
     SyncService? syncService,
     String? initialTargetLetter,
+    this.onAttemptRecorded,
   }) : _classifier = classifierService ?? ClassifierService(),
        _supabaseService = supabaseService,
        _syncService = syncService,
@@ -35,7 +36,12 @@ class PracticeController extends ChangeNotifier {
   final ClassifierService _classifier;
   final SupabaseService? _supabaseService;
   final SyncService? _syncService;
-  final TemporalSmoother _smoother = TemporalSmoother(
+
+  /// Callback opsional untuk menyegarkan controller global (Progress, Quest,
+  /// Dictionary) segera setelah percobaan tercatat.
+  final VoidCallback? onAttemptRecorded;
+
+  TemporalSmoother _smoother = TemporalSmoother(
     windowSize: 7,
     minMajorityCount: 4,
     confidenceThreshold: 0.55,
@@ -55,6 +61,10 @@ class PracticeController extends ChangeNotifier {
   int _sessionAttempts = 0;
   int _sessionCorrect = 0;
   int _sessionXpEarned = 0;
+  int _celebrationNonce = 0;
+  bool _lastCelebrationIsBig = false;
+  DateTime? _lastFrameAt;
+  double _currentFps = 0.0;
 
   PracticeStatus get status => _status;
 
@@ -73,9 +83,28 @@ class PracticeController extends ChangeNotifier {
   int get sessionAttempts => _sessionAttempts;
   int get sessionCorrect => _sessionCorrect;
   int get sessionXpEarned => _sessionXpEarned;
+  double get confidenceThreshold => _classifier.metadata.confidenceThreshold;
+  double get currentFps => _currentFps;
+  int get celebrationNonce => _celebrationNonce;
+  bool get lastCelebrationIsBig => _lastCelebrationIsBig;
 
   Widget buildCameraPreview(BuildContext context) {
     return _tracking.buildPreview(context);
+  }
+
+  /// Meneruskan preferensi pratinjau (mirror & overlay) ke adapter kamera bila
+  /// didukung oleh platform.
+  void applyDisplayOptions({
+    required bool mirrorPreview,
+    required bool showLandmarkOverlay,
+  }) {
+    final tracking = _tracking;
+    if (tracking is HandTrackingDisplayConfigurable) {
+      tracking.applyDisplayOptions(
+        mirrorPreview: mirrorPreview,
+        showLandmarkOverlay: showLandmarkOverlay,
+      );
+    }
   }
 
   void setTargetLetter(String? letter) {
@@ -103,9 +132,35 @@ class PracticeController extends ChangeNotifier {
         await _stopAndDispose();
         return;
       }
+
       if (!_classifier.isInitialized) {
-        unawaited(_classifier.initialize());
+        await _classifier.initialize();
       }
+      if (_disposed) {
+        await _stopAndDispose();
+        return;
+      }
+
+      if (!_classifier.hasTrainedWeights) {
+        await _tracking.stop();
+        const modelErr = HandTrackingException(
+          'Model klasifikasi alfabet tidak ditemukan atau gagal dimuat.',
+          code: HandTrackingErrorCode.modelLoadFailed,
+        );
+        _recoveryHint = modelErr.recoveryHint;
+        _set(PracticeStatus.unavailable, modelErr.message);
+        return;
+      }
+
+      final meta = _classifier.metadata;
+      final window = meta.smoothingWindow.clamp(1, 15);
+      final majority = ((window / 2).floor() + 1).clamp(1, window);
+      _smoother = TemporalSmoother(
+        windowSize: window,
+        minMajorityCount: majority,
+        confidenceThreshold: meta.confidenceThreshold,
+      );
+
       _subscribeToFrames();
       _set(PracticeStatus.ready);
     } on HandTrackingException catch (e) {
@@ -136,7 +191,23 @@ class PracticeController extends ChangeNotifier {
   void _onLandmarkFrame(HandLandmarkFrame frame) {
     if (_disposed || _status != PracticeStatus.ready) return;
 
+    final now = frame.timestamp;
+    final prevAt = _lastFrameAt;
+    if (prevAt != null) {
+      final dtMs = now.difference(prevAt).inMilliseconds;
+      if (dtMs > 0 && dtMs < 5000) {
+        final instantFps = 1000.0 / dtMs;
+        _currentFps = _currentFps <= 0
+            ? instantFps
+            : (_currentFps * 0.8) + (instantFps * 0.2);
+      }
+    }
+    _lastFrameAt = now;
+
+    final hadHand = _latestFrame?.hasAnyHand ?? false;
+    final hadPrediction = _latestPrediction != null;
     _latestFrame = frame;
+
     final rawPrediction = _classifier.predictFrame(
       frame,
       preferredTargetLetter: _targetLetter,
@@ -144,7 +215,10 @@ class PracticeController extends ChangeNotifier {
     if (rawPrediction == null) {
       _smoother.clear();
       _latestPrediction = null;
-      notifyListeners();
+      // Hindari rebuild UI berulang pada frame kosong berturut-turut.
+      if (hadHand || hadPrediction) {
+        notifyListeners();
+      }
       return;
     }
 
@@ -208,6 +282,9 @@ class PracticeController extends ChangeNotifier {
     if (supabase == null) {
       final fallbackXp = isCorrect ? (target != null ? 15 : 10) : 2;
       _sessionXpEarned += fallbackXp;
+      if (isCorrect && isTargetPractice) {
+        _triggerCelebration(big: false);
+      }
       notifyListeners();
       return null;
     }
@@ -215,8 +292,26 @@ class PracticeController extends ChangeNotifier {
     try {
       final result = await supabase.recordPracticeAttempt(attempt);
       if (_disposed) return result;
+
+      final isRemoteSession =
+          supabase.isRemoteConfigured &&
+          !(supabase.currentSession?.isLocalDemo ?? true);
+      if (!result.syncedToRemote && isRemoteSession) {
+        _syncService?.enqueueAttempt(attempt);
+      }
+
       _lastSubmissionResult = result;
       _sessionXpEarned += result.totalXpGained;
+
+      final isMajorMilestone =
+          result.leveledUp ||
+          result.completedQuests.isNotEmpty ||
+          result.earnedBadges.isNotEmpty;
+      if (isMajorMilestone || (isCorrect && isTargetPractice)) {
+        _triggerCelebration(big: isMajorMilestone);
+      }
+
+      onAttemptRecorded?.call();
       notifyListeners();
       return result;
     } catch (_) {
@@ -224,6 +319,11 @@ class PracticeController extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+  }
+
+  void _triggerCelebration({required bool big}) {
+    _lastCelebrationIsBig = big;
+    _celebrationNonce++;
   }
 
   Future<void> pauseForBackground() async {
@@ -260,6 +360,8 @@ class PracticeController extends ChangeNotifier {
     _smoother.clear();
     _latestFrame = null;
     _latestPrediction = null;
+    _lastFrameAt = null;
+    _currentFps = 0.0;
     _set(
       PracticeStatus.idle,
       'Kamera dihentikan. Tekan Mulai untuk berlatih kembali.',

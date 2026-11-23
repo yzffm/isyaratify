@@ -53,6 +53,8 @@ class _FakeService implements HandTrackingService {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test(
     'fake HandTrackingService mengikuti kontrak dan melaporkan error saat gagal',
     () async {

@@ -26,6 +26,18 @@ class ProgressView extends StatefulWidget {
 class _ProgressViewState extends State<ProgressView> {
   _ProgressTab _activeTab = _ProgressTab.history;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final progressCtrl = context.read<ProgressController>();
+      if (!progressCtrl.isLoading) {
+        progressCtrl.refreshAll();
+      }
+    });
+  }
+
   static const List<String> _alphabet = [
     'A',
     'B',

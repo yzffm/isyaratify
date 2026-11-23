@@ -26,6 +26,8 @@ class SyncService {
   }
 
   /// Mencoba mengirim seluruh antrean attempt yang tertunda ke Supabase.
+  /// Menghentikan flush lebih awal bila jaringan masih gagal agar urutan tetap
+  /// terjaga tanpa kehilangan data atau duplikasi.
   Future<int> flushPendingAttempts() async {
     if (_isSyncing || _pendingQueue.isEmpty) {
       return 0;
@@ -35,10 +37,15 @@ class SyncService {
 
     try {
       final copy = List<PracticeAttemptModel>.from(_pendingQueue);
+      final isDemoMode = _supabaseService.currentSession?.isLocalDemo ?? true;
       for (final attempt in copy) {
-        await _supabaseService.recordPracticeAttempt(attempt);
-        _pendingQueue.remove(attempt);
-        syncedCount++;
+        final result = await _supabaseService.recordPracticeAttempt(attempt);
+        if (result.syncedToRemote || isDemoMode) {
+          _pendingQueue.remove(attempt);
+          syncedCount++;
+        } else {
+          break;
+        }
       }
     } finally {
       _isSyncing = false;

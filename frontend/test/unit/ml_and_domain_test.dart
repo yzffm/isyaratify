@@ -115,6 +115,57 @@ void main() {
         expect(res.features.sublist(63).every((v) => v == 0.0), isTrue);
       },
     );
+
+    test(
+      'extractMlpFeatures126 menyamakan orientasi Web (isMirrored=false) dan Android (isMirrored=true)',
+      () {
+        List<HandLandmark> mirror(List<HandLandmark> pts) => pts
+            .map((p) => HandLandmark(1.0 - p.x, p.y, p.z))
+            .toList(growable: false);
+
+        final webLeftLandmarks = _buildLandmarks(offsetX: 0.15);
+        final webRightLandmarks = _buildLandmarks(offsetX: 0.65);
+
+        final webFrame = HandLandmarkFrame(
+          timestamp: sampleTime,
+          left: TrackedHand(side: HandSide.left, landmarks: webLeftLandmarks),
+          right: TrackedHand(
+            side: HandSide.right,
+            landmarks: webRightLandmarks,
+          ),
+          isMirrored: false,
+        );
+
+        final androidMirroredFrame = HandLandmarkFrame(
+          timestamp: sampleTime,
+          left: TrackedHand(
+            side: HandSide.left,
+            landmarks: mirror(webRightLandmarks),
+          ),
+          right: TrackedHand(
+            side: HandSide.right,
+            landmarks: mirror(webLeftLandmarks),
+          ),
+          isMirrored: true,
+        );
+
+        final webFeat = featureService.extractMlpFeatures126(webFrame);
+        final androidFeat = featureService.extractMlpFeatures126(
+          androidMirroredFrame,
+        );
+
+        expect(webFeat.isValid, isTrue);
+        expect(androidFeat.isValid, isTrue);
+        expect(webFeat.features.length, 126);
+        for (var i = 0; i < 126; i++) {
+          expect(
+            androidFeat.features[i],
+            closeTo(webFeat.features[i], 1e-9),
+            reason: 'Mismatch pada fitur indeks $i',
+          );
+        }
+      },
+    );
   });
 
   group('ClassifierService & TemporalSmoother', () {
@@ -122,6 +173,19 @@ void main() {
       'forwardPass MLP menghasilkan distribusi probabilitas yang konsisten',
       () {
         final classifier = ClassifierService();
+        // Tanpa bobot terlatih, predictFrame harus mengembalikan null (tidak
+        // memakai heuristic palsu yang selalu mencocokkan target).
+        final uninitFrame = HandLandmarkFrame(
+          timestamp: sampleTime,
+          right: TrackedHand(
+            side: HandSide.right,
+            landmarks: _buildLandmarks(offsetX: 0.4),
+          ),
+        );
+        expect(
+          classifier.predictFrame(uninitFrame, preferredTargetLetter: 'C'),
+          isNull,
+        );
         final inputZeros = List<double>.filled(128, 0.0);
         inputZeros[0] = 1.0;
 

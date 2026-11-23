@@ -318,8 +318,11 @@ select
 from public.leaderboard_entries le;
 
 -- -----------------------------------------------------------------------------
--- 12. Trigger Otomatis Pembuatan Profil & Sinkronisasi Leaderboard
+-- 12. Trigger Otomatis Pembuatan Profil, Progres, & Sinkronisasi Leaderboard
 -- -----------------------------------------------------------------------------
+-- Catatan Auth: Opsi "Confirm email" dimatikan langsung pada Supabase Dashboard
+-- (Authentication -> Providers -> Email) agar registrasi langsung aktif tanpa
+-- memasang trigger modifikasi pada tabel sistem auth.users.
 create or replace function private.handle_new_user()
 returns trigger
 language plpgsql

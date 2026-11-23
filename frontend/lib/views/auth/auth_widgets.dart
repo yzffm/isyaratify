@@ -4,7 +4,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../widgets/brand/brand_logo.dart';
 import '../../widgets/brand/gradient_panel.dart';
-import '../../widgets/common/status_pill.dart';
 
 /// Tata letak split 2-kolom pada layar lebar (>= 960 px) dan 1-kolom pada layar sempit.
 class AuthSplitLayout extends StatelessWidget {
@@ -320,54 +319,6 @@ class AuthFieldLabel extends StatelessWidget {
             ),
           ),
           ?trailing,
-        ],
-      ),
-    );
-  }
-}
-
-/// Tombol fitur SSO/Tamu yang dinonaktifkan pada MVP dengan status eksplisit "Segera hadir".
-class AuthDisabledActionButton extends StatelessWidget {
-  const AuthDisabledActionButton({
-    super.key,
-    required this.icon,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return OutlinedButton(
-      onPressed: null,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(double.infinity, 46),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        side: BorderSide(color: scheme.outlineVariant),
-        backgroundColor: scheme.surfaceContainerLow,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.labelMd.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          const StatusPill(
-            label: 'Segera hadir',
-            tone: StatusPillTone.neutral,
-            icon: Icons.schedule_rounded,
-          ),
         ],
       ),
     );

@@ -105,12 +105,18 @@ Output Layer (26 Kelas Softmax, A–Z)
 
 ## 5. Hasil Evaluasi & Grafik Performa
 
-Berdasarkan pengujian pada *test set* independen (20% data stratified):
-* **Akurasi Keseluruhan (Test Accuracy):** **95.76%**
-* **Macro Average F1-Score:** **95.72%**
-* **Weighted Average F1-Score:** **95.74%**
+### 5.1 Perbandingan Baseline (`02_feature_extraction_unimal_.ipynb`, Unimal 1.814 test)
+- **Random Forest (`n_estimators=200`):** Test Accuracy **94.54%**, Macro F1 **94.49%**
+- **MLP Baseline (`scikit-learn` 256-128):** Test Accuracy **95.76%**, Macro F1 **95.72%** (`reports/baseline_classification_report.csv`)
 
-### 5.1 Grafik Riwayat Pelatihan (Accuracy & Loss)
+### 5.2 Model Keras MLP Final (`03_bisindo_mlp_landmark_final.ipynb`, Unimal+UMN 1.478 test pasca-filter)
+- **Test Accuracy:** **98.78%** (`Test Loss: 0.0594`)
+- **Macro Average F1-Score:** **98.15%**
+- **Weighted Average F1-Score:** **98.78%**
+
+> **Catatan Metodologi:** Pada notebook/skrip final, `X_test` digunakan sebagai `validation_data` pada `EarlyStopping`/`ModelCheckpoint` dan dataset publik tidak memiliki metadata ID signer. Detail lengkap keterbatasan, parity Python↔Dart (`< 2e-5`), dan distribusi support per kelas tercatat di [`docs/ml-model-card.md`](../docs/ml-model-card.md).
+
+### 5.3 Grafik Riwayat Pelatihan (Accuracy & Loss)
 Kurva berikut menunjukkan proses konvergensi model selama pelatihan tanpa terjadi *overfitting* yang signifikan:
 
 ![Grafik Training MLP](reports/grafik_training_mlp.png)
@@ -167,8 +173,14 @@ python ml/src/evaluate.py \
 
 ---
 
-## 7. Integrasi dengan Frontend Flutter
+## 7. Integrasi dengan Frontend Flutter & Hugging Face Hub
 
-Hasil ekspor dari pipeline ini langsung disinkronkan ke aplikasi Flutter:
-1. `ml/artifacts/bisindo_mlp_landmark_quant.tflite` disalin ke `frontend/assets/ml/`.
-2. `ml/artifacts/labels_and_rules.json` menjadi acuan ambang batas keyakinan (`confidence_threshold: 0.55`) dan ukuran *smoothing window* (`7 frame`) pada `frontend/lib/services/classifier_service.dart` dan `TemporalSmoother`.
+Hasil ekspor dari pipeline ini disinkronkan ke aplikasi Flutter (ADR 0003) agar inferensi berjalan 100% lokal di Web maupun Android tanpa dependensi native/WASM TFLite tambahan:
+
+1. Jalankan pelipatan (*folding*) `BatchNormalization` & uji parity otomatis:
+   ```bash
+   python ml/src/export_dart_model.py
+   ```
+   Skrip ini menghasilkan `frontend/assets/ml/classifier.json` (`693.8 KB`) dan `frontend/assets/ml/model_metadata.json` dengan selisih probabilitas maksimum `< 2e-5` terhadap model Keras asli.
+2. `frontend/lib/services/classifier_service.dart` dan `FeatureService.extractMlpFeatures126` memuat `classifier.json`, `confidence_threshold: 0.55`, `smoothing_window: 7`, serta aturan 1 vs 2 tangan.
+3. Paket publikasi Hugging Face Hub dan demo opsional Gradio Space tersedia di folder `ml/huggingface/` (`upload_to_hf.py`, `README.md`, dan `space_demo/`).

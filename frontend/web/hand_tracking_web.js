@@ -1,15 +1,23 @@
 /**
  * Isyaratify — Web Camera & MediaPipe Tasks Vision JS Adapter (ADR 0002)
  *
- * Berjalan sepenuhnya di perangkat browser pengguna (on-device).
- * Tidak ada frame gambar/video yang dikirim ke server.
+ * - Berjalan sepenuhnya di perangkat browser pengguna (on-device).
+ * - Tidak ada frame gambar/video yang dikirim ke server.
+ * - Mendukung aset lokal ter-bundle (`./mediapipe/`) untuk mode offline (FR-16)
+ *   yang dimuat secara lazy saat halaman Practice dibuka, dengan fallback CDN
+ *   dan fallback otomatis delegate GPU -> CPU.
  */
 (function () {
-  const MEDIAPIPE_VISION_CDN =
+  const LOCAL_MEDIAPIPE_ROOT = new URL('./mediapipe/', document.baseURI).href;
+  const LOCAL_VISION_BUNDLE = LOCAL_MEDIAPIPE_ROOT + 'vision_bundle.mjs';
+  const LOCAL_WASM_ROOT = LOCAL_MEDIAPIPE_ROOT + 'wasm';
+  const LOCAL_MODEL_URL = LOCAL_MEDIAPIPE_ROOT + 'hand_landmarker.task';
+
+  const CDN_VISION_BUNDLE =
     'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-  const MEDIAPIPE_WASM_ROOT =
+  const CDN_WASM_ROOT =
     'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-  const HAND_LANDMARKER_MODEL_URL =
+  const CDN_MODEL_URL =
     'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
   // Target ~12 FPS inferensi lokal untuk menjaga responsivitas UI
@@ -23,6 +31,32 @@
   let rafId = null;
   let isProcessing = false;
   let lastInferenceTime = 0;
+
+  let mirrorPreviewOption = true;
+  let showOverlayOption = true;
+
+  function applyElementStyles() {
+    const transformValue = mirrorPreviewOption ? 'scaleX(-1)' : 'none';
+    if (videoElement) {
+      videoElement.style.transform = transformValue;
+    }
+    if (canvasElement) {
+      canvasElement.style.transform = transformValue;
+      canvasElement.style.display = showOverlayOption ? 'block' : 'none';
+      if (!showOverlayOption) {
+        const ctx = canvasElement.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+        }
+      }
+    }
+  }
+
+  function setDisplayOptions(mirrorPreview, showOverlay) {
+    mirrorPreviewOption = Boolean(mirrorPreview);
+    showOverlayOption = Boolean(showOverlay);
+    applyElementStyles();
+  }
 
   function ensureContainerElements(containerId) {
     let container = document.getElementById(containerId);
@@ -46,7 +80,6 @@
     videoElement.style.width = '100%';
     videoElement.style.height = '100%';
     videoElement.style.objectFit = 'cover';
-    videoElement.style.transform = 'scaleX(-1)';
 
     canvasElement = document.createElement('canvas');
     canvasElement.style.position = 'absolute';
@@ -55,7 +88,8 @@
     canvasElement.style.width = '100%';
     canvasElement.style.height = '100%';
     canvasElement.style.pointerEvents = 'none';
-    canvasElement.style.transform = 'scaleX(-1)';
+
+    applyElementStyles();
 
     container.appendChild(videoElement);
     container.appendChild(canvasElement);
@@ -64,6 +98,8 @@
 
   function drawHandOverlay(landmarksList) {
     if (!canvasElement || !videoElement) return;
+    if (!showOverlayOption) return;
+
     const width = videoElement.videoWidth || 640;
     const height = videoElement.videoHeight || 480;
     if (canvasElement.width !== width || canvasElement.height !== height) {
@@ -81,7 +117,7 @@
       [0, 5], [5, 6], [6, 7], [7, 8],
       [5, 9], [9, 10], [10, 11], [11, 12],
       [9, 13], [13, 14], [14, 15], [15, 16],
-      [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]
+      [13, 17], [17, 18], [18, 19], [19, 20], [0, 17],
     ];
 
     for (let h = 0; h < landmarksList.length; h++) {
@@ -101,6 +137,70 @@
         ctx.beginPath();
         ctx.arc(pt.x * width, pt.y * height, 3.5, 0, 2 * Math.PI);
         ctx.fill();
+      }
+    }
+  }
+
+  async function createLandmarkerFromSource(bundleUrl, wasmRoot, modelUrl) {
+    const mod = await import(bundleUrl);
+    const fileset = await mod.FilesetResolver.forVisionTasks(wasmRoot);
+    const baseCommon = {
+      runningMode: 'VIDEO',
+      numHands: 2,
+      minHandDetectionConfidence: 0.5,
+      minHandPresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    };
+
+    try {
+      const gpuLandmarker = await mod.HandLandmarker.createFromOptions(fileset, {
+        ...baseCommon,
+        baseOptions: {
+          modelAssetPath: modelUrl,
+          delegate: 'GPU',
+        },
+      });
+      visionModule = mod;
+      return gpuLandmarker;
+    } catch (_) {
+      // Fallback otomatis ke CPU apabila WebGL2 / GPU delegate tidak tersedia
+      const cpuLandmarker = await mod.HandLandmarker.createFromOptions(fileset, {
+        ...baseCommon,
+        baseOptions: {
+          modelAssetPath: modelUrl,
+          delegate: 'CPU',
+        },
+      });
+      visionModule = mod;
+      return cpuLandmarker;
+    }
+  }
+
+  async function loadHandLandmarker() {
+    if (handLandmarker) return handLandmarker;
+    try {
+      handLandmarker = await createLandmarkerFromSource(
+        LOCAL_VISION_BUNDLE,
+        LOCAL_WASM_ROOT,
+        LOCAL_MODEL_URL
+      );
+      return handLandmarker;
+    } catch (localErr) {
+      try {
+        handLandmarker = await createLandmarkerFromSource(
+          CDN_VISION_BUNDLE,
+          CDN_WASM_ROOT,
+          CDN_MODEL_URL
+        );
+        return handLandmarker;
+      } catch (cdnErr) {
+        const msg =
+          (cdnErr && cdnErr.message) ||
+          (localErr && localErr.message) ||
+          String(cdnErr || localErr);
+        const err = new Error('Gagal memuat MediaPipe Hand Landmarker: ' + msg);
+        err.code = 'MODEL_LOAD_FAILED';
+        throw err;
       }
     }
   }
@@ -147,36 +247,11 @@
     videoElement.srcObject = mediaStream;
     await videoElement.play();
 
-    if (!handLandmarker) {
-      try {
-        if (!visionModule) {
-          visionModule = await import(MEDIAPIPE_VISION_CDN);
-        }
-        const fileset = await visionModule.FilesetResolver.forVisionTasks(
-          MEDIAPIPE_WASM_ROOT
-        );
-        handLandmarker = await visionModule.HandLandmarker.createFromOptions(
-          fileset,
-          {
-            baseOptions: {
-              modelAssetPath: HAND_LANDMARKER_MODEL_URL,
-              delegate: 'GPU',
-            },
-            runningMode: 'VIDEO',
-            numHands: 2,
-            minHandDetectionConfidence: 0.5,
-            minHandPresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
-          }
-        );
-      } catch (e) {
-        stopTracks();
-        const err = new Error(
-          'Gagal memuat MediaPipe Hand Landmarker: ' + (e && e.message ? e.message : e)
-        );
-        err.code = 'MODEL_LOAD_FAILED';
-        throw err;
-      }
+    try {
+      await loadHandLandmarker();
+    } catch (e) {
+      stopTracks();
+      throw e;
     }
   }
 
@@ -306,5 +381,6 @@
     start: start,
     stop: stop,
     dispose: dispose,
+    setDisplayOptions: setDisplayOptions,
   };
 })();

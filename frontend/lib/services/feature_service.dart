@@ -60,12 +60,18 @@ class FeatureService {
 
   /// Normalisasi 21 titik satu tangan relatif terhadap wrist (`landmarks[0]`),
   /// identik dengan `normalize_single_hand` di `ml/src/feature_extraction.py`.
-  List<double> normalizeSingleHand(TrackedHand hand) {
+  ///
+  /// Apabila [flipX] bernilai `true` (frame telah di-mirror horizontal seperti
+  /// kamera depan Android), koordinat `x` dikonversi menjadi `1.0 - x` agar
+  /// orientasi fitur selalu selaras dengan frame non-mirrored (Web & dataset).
+  List<double> normalizeSingleHand(TrackedHand hand, {bool flipX = false}) {
     final wrist = hand.wrist;
+    final wristX = flipX ? (1.0 - wrist.x) : wrist.x;
     var maxDist = 0.0;
 
     for (final pt in hand.landmarks) {
-      final dx = pt.x - wrist.x;
+      final px = flipX ? (1.0 - pt.x) : pt.x;
+      final dx = px - wristX;
       final dy = pt.y - wrist.y;
       final dz = pt.z - wrist.z;
       final dist = math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -77,8 +83,9 @@ class FeatureService {
     final scale = maxDist > 1e-6 ? maxDist : 1.0;
     final out = <double>[];
     for (final pt in hand.landmarks) {
+      final px = flipX ? (1.0 - pt.x) : pt.x;
       out
-        ..add((pt.x - wrist.x) / scale)
+        ..add((px - wristX) / scale)
         ..add((pt.y - wrist.y) / scale)
         ..add((pt.z - wrist.z) / scale);
     }
@@ -87,6 +94,9 @@ class FeatureService {
 
   /// Mengekstrak vektor fitur 126-dimensi yang 100% kompatibel dengan model
   /// MLP hasil pelatihan di `ml/src/feature_extraction.py` dan `ml/src/train.py`.
+  ///
+  /// Menormalisasi orientasi horizontal (`frame.isMirrored`) sehingga pose
+  /// fisik yang sama menghasilkan fitur identik di Web maupun Android.
   FeatureExtractionResult extractMlpFeatures126(
     HandLandmarkFrame frame, {
     bool normalize = true,
@@ -113,16 +123,20 @@ class FeatureService {
       );
     }
 
+    final flipX = frame.isMirrored;
+    double effectiveWristX(TrackedHand hand) =>
+        flipX ? (1.0 - hand.wrist.x) : hand.wrist.x;
+
     final detectedHands = <TrackedHand>[
       if (frame.left != null) frame.left!,
       if (frame.right != null) frame.right!,
-    ]..sort((a, b) => a.wrist.x.compareTo(b.wrist.x));
+    ]..sort((a, b) => effectiveWristX(a).compareTo(effectiveWristX(b)));
 
     final values = <double>[];
-    values.addAll(normalizeSingleHand(detectedHands[0]));
+    values.addAll(normalizeSingleHand(detectedHands[0], flipX: flipX));
 
     if (detectedHands.length > 1) {
-      values.addAll(normalizeSingleHand(detectedHands[1]));
+      values.addAll(normalizeSingleHand(detectedHands[1], flipX: flipX));
     } else {
       values.addAll(List<double>.filled(kLandmarksPerHand * 3, 0.0));
     }

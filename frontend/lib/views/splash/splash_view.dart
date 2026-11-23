@@ -27,6 +27,7 @@ class _SplashViewState extends State<SplashView> {
   @override
   void initState() {
     super.initState();
+    unawaited(context.read<AuthController>().restoreSession());
     _timer = Timer(const Duration(milliseconds: 1200), _goNext);
   }
 
