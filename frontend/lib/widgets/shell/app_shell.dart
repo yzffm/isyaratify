@@ -29,7 +29,6 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final layoutSize = AppBreakpoints.of(context);
     final ext = IsyaratifyColors.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final selectedIndex = resolveNavIndex(widget.location);
 
     return Scaffold(
@@ -45,14 +44,14 @@ class _AppShellState extends State<AppShell> {
           : null,
         bottomNavigationBar: layoutSize == AppLayoutSize.compact
           ? Container(
-              color: const Color(0xFF1E1E2C), 
+              color: AppColors.midnight,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
                 child: GNav(
-                  backgroundColor: const Color(0xFF1E1E2C),
-                  color: Colors.white54,
-                  activeColor: Colors.white,
-                  tabBackgroundColor: const Color(0xFF434371),
+                  backgroundColor: AppColors.midnight,
+                  color: Colors.white60,
+                  activeColor: ext.accentYellow,
+                  tabBackgroundColor: AppColors.primary,
                   gap: 8,
                   padding: const EdgeInsets.all(12),
                   selectedIndex: selectedIndex, 
@@ -81,21 +80,33 @@ class _AppShellState extends State<AppShell> {
             SidebarNav(location: widget.location)
           else if (layoutSize == AppLayoutSize.medium)
             Container(
-              decoration: BoxDecoration(
-                color: ext.surfaceCard,
-                border: Border(right: BorderSide(color: ext.borderSubtle)),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [AppColors.midnight, AppColors.headerIndigo],
+                ),
               ),
               child: SafeArea(
                 child: NavigationRail(
                   backgroundColor: Colors.transparent,
                   selectedIndex: selectedIndex,
                   labelType: NavigationRailLabelType.none,
+                  indicatorColor: Colors.white.withValues(alpha: 0.14),
+                  unselectedIconTheme: IconThemeData(
+                    color: Colors.white.withValues(alpha: 0.70),
+                  ),
+                  selectedIconTheme: IconThemeData(color: ext.accentYellow),
                   leading: Padding(
                     padding: const EdgeInsets.only(top: 12, bottom: 16),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => context.go(AppRoutes.home),
-                      child: const BrandLogoBadge(size: 40, padding: 5),
+                      child: const BrandLogoBadge(
+                        size: 40,
+                        padding: 5,
+                        onDark: true,
+                      ),
                     ),
                   ),
                   onDestinationSelected: (idx) {
@@ -117,7 +128,7 @@ class _AppShellState extends State<AppShell> {
                               message: item.label,
                               child: Icon(
                                 item.selectedIcon,
-                                color: scheme.primary,
+                                color: ext.accentYellow,
                               ),
                             ),
                           ),
