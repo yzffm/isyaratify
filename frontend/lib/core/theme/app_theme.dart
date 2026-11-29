@@ -32,7 +32,7 @@ abstract final class AppTheme {
     onErrorContainer: AppColors.onErrorContainer,
     surface: AppColors.surface,
     onSurface: AppColors.onSurface,
-    surfaceDim: Color(0xFFDAD9E3),
+    surfaceDim: Color(0xFFD5DCEA),
     surfaceBright: AppColors.surface,
     surfaceContainerLowest: AppColors.surfaceContainerLowest,
     surfaceContainerLow: AppColors.surfaceContainerLow,
@@ -45,7 +45,7 @@ abstract final class AppTheme {
     inverseSurface: AppColors.inverseSurface,
     onInverseSurface: AppColors.inverseOnSurface,
     inversePrimary: AppColors.inversePrimary,
-    surfaceTint: Color(0xFF4C47DD),
+    surfaceTint: Color(0xFF27489A),
   );
 
   static ThemeData light() {
@@ -138,16 +138,17 @@ abstract final class AppTheme {
     );
   }
 
-  /// Tema gelap dasar dipertahankan agar konfigurasi `darkTheme` tetap valid.
+  /// Tema gelap navy (dipakai bila perangkat memakai mode gelap).
   static ThemeData dark() {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       brightness: Brightness.dark,
-    );
+    ).copyWith(surface: const Color(0xFF0B1730));
     return ThemeData(
       useMaterial3: true,
       fontFamily: AppTextStyles.fontFamily,
       colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xFF081226),
       textTheme: AppTextStyles.buildTextTheme(
         scheme.onSurface,
         scheme.onSurfaceVariant,
