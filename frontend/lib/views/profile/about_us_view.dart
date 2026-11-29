@@ -7,6 +7,7 @@ import '../../models/team_member_model.dart';
 import '../../widgets/brand/brand_logo.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/status_pill.dart';
+import '../../widgets/brand/hero_pattern.dart';
 
 /// Halaman Tentang Kami yang memuat visi produk dan profil 7 pengembang Isyaratify.
 class AboutUsView extends StatelessWidget {
@@ -140,6 +141,7 @@ class _VisionHeroCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
+      foregroundDecoration: const HeroPatternDecoration(radius: 24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,

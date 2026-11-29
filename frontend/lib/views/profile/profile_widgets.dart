@@ -5,6 +5,7 @@ import '../../models/attempt_model.dart';
 import '../../models/progress_model.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/status_pill.dart';
+import '../../widgets/brand/hero_pattern.dart';
 
 /// Kategori tab pengaturan pada halaman [ProfileView].
 enum ProfileSettingsTab { aiCamera, accountSecurity, accessibilityDisplay }
@@ -40,6 +41,7 @@ class ProfileHeaderCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
+      foregroundDecoration: const HeroPatternDecoration(radius: 24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,

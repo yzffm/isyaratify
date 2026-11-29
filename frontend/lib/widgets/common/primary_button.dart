@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 
-/// Tombol aksi utama indigo Isyaratify dengan dukungan state loading.
+/// Tombol aksi utama navy Isyaratify dengan dukungan state loading.
 class IsyaratifyPrimaryButton extends StatelessWidget {
   const IsyaratifyPrimaryButton({
     super.key,
@@ -41,7 +42,15 @@ class IsyaratifyPrimaryButton extends StatelessWidget {
         textStyle: AppTextStyles.labelLg.copyWith(color: AppColors.onPrimary),
       ),
     );
-    return expand ? SizedBox(width: double.infinity, child: button) : button;
+    final animated = HoverPressMotion(
+      enabled: onPressed != null && !isLoading,
+      hoverLift: 2,
+      borderRadius: BorderRadius.circular(16),
+      child: button,
+    );
+    return expand
+        ? SizedBox(width: double.infinity, child: animated)
+        : animated;
   }
 }
 
@@ -88,7 +97,15 @@ class IsyaratifyAccentButton extends StatelessWidget {
         ),
       ),
     );
-    return expand ? SizedBox(width: double.infinity, child: button) : button;
+    final animated = HoverPressMotion(
+      enabled: onPressed != null && !isLoading,
+      hoverLift: 2,
+      borderRadius: BorderRadius.circular(16),
+      child: button,
+    );
+    return expand
+        ? SizedBox(width: double.infinity, child: animated)
+        : animated;
   }
 }
 
