@@ -160,7 +160,7 @@ class QuestHeroBanner extends StatelessWidget {
             runSpacing: 10,
             children: [
               FilledButton.icon(
-               onPressed : onStartPractice,
+                onPressed: onStartPractice,
                 style: FilledButton.styleFrom(
                   backgroundColor: ext.accentYellow,
                   foregroundColor: ext.onAccentYellowContainer,
@@ -484,10 +484,10 @@ class QuestItemCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: FilledButton.tonalIcon(
-               onPressed: () {
-                ConfettiHelper.celebrate(context);
-                onPracticeTap();
-               },
+                onPressed: () {
+                  ConfettiHelper.celebrate(context);
+                  onPracticeTap();
+                },
                 icon: const Icon(Icons.play_arrow_rounded, size: 18),
                 label: const Text('Latih Sekarang'),
               ),
