@@ -5,6 +5,7 @@ import '../../platform/hand_tracking_platform.dart';
 import '../../services/hand_tracking_service.dart';
 import '../../views/auth/login_view.dart';
 import '../../views/auth/register_view.dart';
+import '../../views/dictionary/dictionary_detail_view.dart';
 import '../../views/dictionary/dictionary_view.dart';
 import '../../views/home/dashboard_view.dart';
 import '../../views/leaderboard/leaderboard_view.dart';
@@ -86,6 +87,14 @@ abstract final class AppRouter {
             GoRoute(
               path: AppRoutes.dictionary,
               builder: (context, state) => const DictionaryView(),
+              routes: [
+                GoRoute(
+                  path: ':letter',
+                  builder: (context, state) => DictionaryDetailView(
+                    letterCode: state.pathParameters['letter'] ?? '',
+                  ),
+                ),
+              ],
             ),
             GoRoute(
               path: AppRoutes.practice,
