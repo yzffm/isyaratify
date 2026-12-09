@@ -18,36 +18,43 @@ class AboutUsView extends StatelessWidget {
     TeamMember(
       name: 'Yusuf Maulana',
       role: 'Project Lead, Requirement, Dokumentasi',
+      imageAsset: 'assets/images/team/yusuf.jpg',
       githubUrl: 'https://github.com/yzffm',
     ),
     TeamMember(
       name: 'Salsabila',
       role: 'Flutter UI/UX & Design System',
+      imageAsset: 'assets/images/team/salsabila.jpg',
       githubUrl: 'https://github.com/sllsav',
     ),
     TeamMember(
       name: 'Ayesha',
       role: 'Flutter App Logic & State Management',
+      imageAsset: 'assets/images/team/ayesha.jpg',
       githubUrl: 'https://github.com/ayeshahumayranadrarafianti-png',
     ),
     TeamMember(
       name: 'Siska',
       role: 'Web Camera & MediaPipe JS',
+      imageAsset: 'assets/images/team/siska.jpg',
       githubUrl: 'https://github.com/siskanurf11',
     ),
     TeamMember(
       name: 'Wishang',
       role: 'Android Camera & MediaPipe Native',
+      imageAsset: 'assets/images/team/wishang.jpg',
       githubUrl: 'https://github.com/wsaktih',
     ),
     TeamMember(
       name: 'Muhammad Nur Ilham',
       role: 'ML/Data Engineer & Hugging Face',
+      imageAsset: 'assets/images/team/ilham.jpg',
       githubUrl: 'https://github.com/ilhaammm18',
     ),
     TeamMember(
       name: 'Ellyka',
       role: 'Supabase, QA, DevOps',
+      imageAsset: 'assets/images/team/ellyka.jpg',
       githubUrl: 'https://github.com/ellykaAl',
     ),
   ];
@@ -383,13 +390,26 @@ class _TeamMemberCard extends StatelessWidget {
             backgroundColor: isAccent
                 ? ext.primaryFixed
                 : ext.accentYellowLight,
-            // Untuk mengganti foto profil dengan gambar aset asli (misal:
-            // 'assets/images/ilham.png'), isi `imageAsset` pada TeamMember atau
-            // ganti `backgroundImage` menjadi:
-            // backgroundImage: const AssetImage('assets/images/ilham.png'),
-            backgroundImage: hasImage ? AssetImage(member.imageAsset!) : null,
             child: hasImage
-                ? null
+                ? ClipOval(
+                    child: Image.asset(
+                      member.imageAsset!,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Center(
+                        child: Text(
+                          member.initial,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: isAccent
+                                ? ext.onPrimaryFixed
+                                : ext.onAccentYellowContainer,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
                 : Text(
                     member.initial,
                     style: theme.textTheme.titleMedium?.copyWith(

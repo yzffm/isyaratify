@@ -33,6 +33,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/images/team/
     - assets/icons/
     - assets/hand_landmarker/
     - assets/ml/
