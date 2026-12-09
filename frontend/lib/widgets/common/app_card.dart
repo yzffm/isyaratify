@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 
 /// Kartu permukaan standar Isyaratify sesuai gaya bento Stitch.
@@ -41,7 +42,7 @@ class AppCard extends StatelessWidget {
       );
     }
 
-    return Container(
+    final card = Container(
       margin: margin,
       decoration: BoxDecoration(
         color: bgColor,
@@ -61,6 +62,14 @@ class AppCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: content,
+    );
+
+    if (onTap == null) return card;
+    return HoverPressMotion(
+      hoverLift: 2,
+      pressScale: 0.985,
+      borderRadius: radius,
+      child: card,
     );
   }
 }

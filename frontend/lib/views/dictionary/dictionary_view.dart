@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../controllers/dictionary_controller.dart';
 import '../../core/layout/breakpoints.dart';
+import '../../core/motion/motion.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
@@ -13,7 +14,9 @@ import '../../widgets/common/section_header.dart';
 import '../../widgets/common/state_views.dart';
 import 'dictionary_widgets.dart';
 
-/// Halaman Kamus Alfabet Visual BISINDO A–Z dengan panel inspektor interaktif.
+/// Halaman Kamus Alfabet Visual BISINDO A–Z.
+///
+/// Mengklik kartu huruf membuka halaman detail (`/dictionary/:letter`).
 class DictionaryView extends StatefulWidget {
   const DictionaryView({super.key});
 
@@ -24,7 +27,6 @@ class DictionaryView extends StatefulWidget {
 class _DictionaryViewState extends State<DictionaryView> {
   final TextEditingController _searchController = TextEditingController();
   DictionaryStatusFilter _statusFilter = DictionaryStatusFilter.all;
-  String? _selectedLetterCode;
 
   @override
   void initState() {
@@ -73,41 +75,6 @@ class _DictionaryViewState extends State<DictionaryView> {
         .toList(growable: false);
   }
 
-  void _openInspectorSheet(
-    BuildContext context,
-    LetterModel letter,
-    DictionaryController dictionary,
-  ) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            // Consumer agar status video (memuat/gagal/coba lagi) reaktif di sheet.
-            child: Consumer<DictionaryController>(
-              builder: (_, live, _) => DictionaryInspectorPanel(
-                letter: letter,
-                mastery: live.masteryFor(letter.letter),
-                isInSheet: true,
-                signMedia: live.signMediaFor(letter.letter),
-                signStatus: live.signStatus,
-                signError: live.signError,
-                onRetrySign: live.retrySignMedia,
-                onStartPractice: () {
-                  Navigator.of(sheetContext).pop();
-                  context.push(AppRoutes.practiceWithTarget(letter.letter));
-                },
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final dictionary = context.watch<DictionaryController>();
@@ -121,22 +88,12 @@ class _DictionaryViewState extends State<DictionaryView> {
         .where((item) => dictionary.masteryFor(item.letter)?.isMastered == true)
         .length;
 
-    LetterModel? selectedLetter;
-    if (visibleLetters.isNotEmpty) {
-      selectedLetter = visibleLetters.firstWhere(
-        (item) => item.letter == _selectedLetterCode,
-        orElse: () => visibleLetters.first,
-      );
-    }
-
-    final isWide = layout == AppLayoutSize.expanded;
-
     final gridSection = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(
           title: 'Daftar Alfabet',
-          subtitle: 'Klik kartu huruf untuk melihat langkah gestur detail',
+          subtitle: 'Klik kartu huruf untuk membuka halaman detail gestur',
         ),
         const SizedBox(height: 14),
         if (visibleLetters.isEmpty)
@@ -151,7 +108,9 @@ class _DictionaryViewState extends State<DictionaryView> {
         else
           LayoutBuilder(
             builder: (context, constraints) {
-              final columns = constraints.maxWidth >= 780
+              final columns = constraints.maxWidth >= 1000
+                  ? 8
+                  : constraints.maxWidth >= 780
                   ? 6
                   : constraints.maxWidth >= 560
                   ? 4
@@ -165,21 +124,23 @@ class _DictionaryViewState extends State<DictionaryView> {
               return Wrap(
                 spacing: spacing,
                 runSpacing: spacing,
-                children: visibleLetters.map((item) {
-                  final isSelected = selectedLetter?.letter == item.letter;
+                children: visibleLetters.indexed.map((entry) {
+                  final (index, item) = entry;
                   return SizedBox(
                     width: tileWidth,
                     height: 164,
                     child: DictionaryLetterTile(
                       letter: item,
                       mastery: dictionary.masteryFor(item.letter),
-                      isSelected: isSelected && isWide,
-                      onTap: () {
-                        setState(() => _selectedLetterCode = item.letter);
-                        if (!isWide) {
-                          _openInspectorSheet(context, item, dictionary);
-                        }
-                      },
+                      isSelected: false,
+                      onTap: () =>
+                          context.push(AppRoutes.dictionaryLetter(item.letter)),
+                    ).entrance(
+                      context,
+                      // Muncul bergantian; jeda dibatasi agar tidak terlalu lama.
+                      delay: Duration(
+                        milliseconds: 24 * (index > 18 ? 18 : index),
+                      ),
                     ),
                   );
                 }).toList(),
@@ -265,42 +226,7 @@ class _DictionaryViewState extends State<DictionaryView> {
                       onSelectFilter: (f) => _applyFilter(dictionary, f),
                     ),
                     const SizedBox(height: 20),
-                    if (isWide)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 8, child: gridSection),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            flex: 4,
-                            child: selectedLetter != null
-                                ? DictionaryInspectorPanel(
-                                    letter: selectedLetter,
-                                    mastery: dictionary.masteryFor(
-                                      selectedLetter.letter,
-                                    ),
-                                    signMedia: dictionary.signMediaFor(
-                                      selectedLetter.letter,
-                                    ),
-                                    signStatus: dictionary.signStatus,
-                                    signError: dictionary.signError,
-                                    onRetrySign: dictionary.retrySignMedia,
-                                    onStartPractice: () => context.push(
-                                      AppRoutes.practiceWithTarget(
-                                        selectedLetter!.letter,
-                                      ),
-                                    ),
-                                  )
-                                : const AppEmptyState(
-                                    title: 'Pilih Huruf',
-                                    description:
-                                        'Klik salah satu huruf untuk melihat instruksi detail.',
-                                  ),
-                          ),
-                        ],
-                      )
-                    else
-                      gridSection,
+                    gridSection,
                   ],
                 ),
               ),

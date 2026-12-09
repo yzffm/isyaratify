@@ -14,6 +14,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/letter_model.dart';
 import '../../services/sync_service.dart';
 import '../../widgets/common/state_views.dart';
+import 'dashboard_extras.dart';
 import 'dashboard_widgets.dart';
 
 /// Halaman Dashboard utama Isyaratify sesuai layout bento Stitch Web.
@@ -110,6 +111,8 @@ class _DashboardViewState extends State<DashboardView> {
           recentAttempts: progressCtrl.recentAttempts,
           progress: progressCtrl.progress,
         ),
+        const SizedBox(height: 20),
+        const DashboardDidYouKnowCard(),
       ],
     );
 
@@ -125,6 +128,11 @@ class _DashboardViewState extends State<DashboardView> {
         DashboardDailyQuestsCard(
           quests: questCtrl.quests,
           onOpenQuests: () => context.push(AppRoutes.quest),
+        ),
+        const SizedBox(height: 20),
+        DashboardWeeklyStreakCard(
+          recentAttempts: progressCtrl.recentAttempts,
+          currentStreak: progressCtrl.progress.currentStreak,
         ),
         const SizedBox(height: 20),
         const DashboardTipsCard(),

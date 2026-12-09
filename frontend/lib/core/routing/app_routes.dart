@@ -22,6 +22,11 @@ abstract final class AppRoutes {
     return '$practice?target=${Uri.encodeQueryComponent(letter.trim().toUpperCase())}';
   }
 
+  /// URI halaman detail huruf Kamus (`/dictionary/A`).
+  static String dictionaryLetter(String letter) {
+    return '$dictionary/${Uri.encodeComponent(letter.trim().toUpperCase())}';
+  }
+
   /// Route yang boleh diakses tanpa login.
   static const publicRoutes = {splash, onboarding, login, register};
 }

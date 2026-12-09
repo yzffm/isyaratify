@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion/motion.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../models/letter_model.dart';
@@ -268,7 +269,7 @@ class DictionaryLetterTile extends StatelessWidget {
         ? ext.accentYellow
         : ext.headerIndigo;
 
-    return Material(
+    final card = Material(
       color: ext.surfaceCard,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
@@ -395,6 +396,11 @@ class DictionaryLetterTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    return HoverPressMotion(
+      borderRadius: BorderRadius.circular(20),
+      child: card,
     );
   }
 }

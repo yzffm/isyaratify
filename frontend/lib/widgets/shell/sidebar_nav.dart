@@ -64,10 +64,16 @@ const List<AppNavDestination> kAppNavDestinations = [
   ),
 ];
 
+/// Apakah [location] berada di [route] atau salah satu sub-halamannya
+/// (mis. `/dictionary/A` termasuk menu `/dictionary`).
+bool isNavRouteActive(String location, String route) {
+  return location == route || location.startsWith('$route/');
+}
+
 /// Menentukan index item navigasi aktif berdasarkan path URI saat ini.
 int resolveNavIndex(String location) {
   for (var i = 0; i < kAppNavDestinations.length; i++) {
-    if (location == kAppNavDestinations[i].route) return i;
+    if (isNavRouteActive(location, kAppNavDestinations[i].route)) return i;
   }
   if (location == AppRoutes.progress || location == AppRoutes.about) {
     return 5;
@@ -84,7 +90,6 @@ class SidebarNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final ext = IsyaratifyColors.of(context);
     final progressCtrl = context.watch<ProgressController?>();
     final masteredCount = progressCtrl?.masteredLettersCount ?? 0;
@@ -101,13 +106,16 @@ class SidebarNav extends StatelessWidget {
     return Container(
       width: 272,
       decoration: BoxDecoration(
-        color: ext.surfaceCard,
-        border: Border(right: BorderSide(color: ext.borderSubtle)),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.midnight, AppColors.headerIndigo],
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(1, 0),
+            color: AppColors.midnight.withValues(alpha: 0.18),
+            blurRadius: 16,
+            offset: const Offset(2, 0),
           ),
         ],
       ),
@@ -124,7 +132,7 @@ class SidebarNav extends StatelessWidget {
                   onTap: () => navigateTo(AppRoutes.home),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(vertical: 4),
-                    child: BrandLogo(),
+                    child: BrandLogo(onDark: true),
                   ),
                 ),
               ),
@@ -136,7 +144,7 @@ class SidebarNav extends StatelessWidget {
                   itemBuilder: (context, index) {
                     final item = kAppNavDestinations[index];
                     final isSelected =
-                        location == item.route ||
+                        isNavRouteActive(location, item.route) ||
                         (item.route == AppRoutes.profile &&
                             location == AppRoutes.progress);
 
@@ -157,8 +165,11 @@ class SidebarNav extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
+                  color: Colors.white.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.10),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,13 +180,13 @@ class SidebarNav extends StatelessWidget {
                         Text(
                           'TARGET HARIAN',
                           style: AppTextStyles.labelSm.copyWith(
-                            color: scheme.onSurfaceVariant,
+                            color: Colors.white.withValues(alpha: 0.72),
                           ),
                         ),
                         Text(
                           '$dailyPct%',
                           style: AppTextStyles.labelSm.copyWith(
-                            color: scheme.primary,
+                            color: ext.accentYellow,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -185,13 +196,14 @@ class SidebarNav extends StatelessWidget {
                     AppProgressBar(
                       value: dailyFraction,
                       height: 8,
-                      fillColor: ext.headerIndigo,
+                      fillColor: ext.accentYellow,
+                      trackColor: Colors.white.withValues(alpha: 0.14),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       '$dailyDone dari $dailyTarget huruf BISINDO dikuasai',
                       style: AppTextStyles.bodySm.copyWith(
-                        color: scheme.onSurfaceVariant,
+                        color: Colors.white.withValues(alpha: 0.72),
                       ),
                     ),
                   ],
@@ -218,9 +230,13 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bgColor = selected ? scheme.primaryContainer : Colors.transparent;
-    final fgColor = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+    final ext = IsyaratifyColors.of(context);
+    final bgColor = selected
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.transparent;
+    final fgColor = selected
+        ? Colors.white
+        : Colors.white.withValues(alpha: 0.70);
 
     return Material(
       color: bgColor,
@@ -235,7 +251,7 @@ class _SidebarItem extends StatelessWidget {
               Icon(
                 selected ? destination.selectedIcon : destination.icon,
                 size: 20,
-                color: fgColor,
+                color: selected ? ext.accentYellow : fgColor,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -265,10 +281,10 @@ class _AboutQuickLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final fg = selected ? Colors.white : Colors.white.withValues(alpha: 0.70);
     return Material(
       color: selected
-          ? scheme.primaryFixed.withValues(alpha: 0.45)
+          ? Colors.white.withValues(alpha: 0.14)
           : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
@@ -281,7 +297,7 @@ class _AboutQuickLink extends StatelessWidget {
               Icon(
                 Icons.groups_outlined,
                 size: 18,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                color: fg,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -289,15 +305,13 @@ class _AboutQuickLink extends StatelessWidget {
                   'Tentang Tim Pengembang',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.labelMd.copyWith(
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
+                  style: AppTextStyles.labelMd.copyWith(color: fg),
                 ),
               ),
               Icon(
                 Icons.chevron_right_rounded,
                 size: 16,
-                color: scheme.outline,
+                color: Colors.white.withValues(alpha: 0.40),
               ),
             ],
           ),

@@ -19,11 +19,12 @@ const List<String> _kCompactNavRoutes = [
 
 /// Memetakan lokasi URI saat ini ke indeks tab bottom bar mobile (`0..4`).
 int resolveCompactNavIndex(String location) {
+  if (isNavRouteActive(location, AppRoutes.dictionary)) {
+    return 1;
+  }
   switch (location) {
     case AppRoutes.home:
       return 0;
-    case AppRoutes.dictionary:
-      return 1;
     case AppRoutes.practice:
       return 2;
     case AppRoutes.quest:
@@ -59,7 +60,6 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final layoutSize = AppBreakpoints.of(context);
     final ext = IsyaratifyColors.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final selectedIndex = resolveNavIndex(widget.location);
     final compactIndex = resolveCompactNavIndex(widget.location);
 
@@ -78,11 +78,10 @@ class _AppShellState extends State<AppShell> {
           ? DecoratedBox(
               key: const ValueKey('mobile_bottom_nav'),
               decoration: BoxDecoration(
-                color: ext.surfaceCard,
-                border: Border(top: BorderSide(color: ext.borderSubtle)),
+                color: AppColors.midnight,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
+                    color: AppColors.midnight.withValues(alpha: 0.22),
                     blurRadius: 12,
                     offset: const Offset(0, -2),
                   ),
@@ -96,10 +95,10 @@ class _AppShellState extends State<AppShell> {
                     vertical: 8,
                   ),
                   child: GNav(
-                    backgroundColor: ext.surfaceCard,
-                    color: scheme.onSurfaceVariant,
-                    activeColor: scheme.primary,
-                    tabBackgroundColor: ext.primaryFixed,
+                    backgroundColor: AppColors.midnight,
+                    color: Colors.white60,
+                    activeColor: ext.accentYellow,
+                    tabBackgroundColor: AppColors.primary,
                     gap: 6,
                     iconSize: 22,
                     padding: const EdgeInsets.symmetric(
@@ -135,21 +134,33 @@ class _AppShellState extends State<AppShell> {
             SidebarNav(location: widget.location)
           else if (layoutSize == AppLayoutSize.medium)
             Container(
-              decoration: BoxDecoration(
-                color: ext.surfaceCard,
-                border: Border(right: BorderSide(color: ext.borderSubtle)),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [AppColors.midnight, AppColors.headerIndigo],
+                ),
               ),
               child: SafeArea(
                 child: NavigationRail(
                   backgroundColor: Colors.transparent,
                   selectedIndex: selectedIndex,
                   labelType: NavigationRailLabelType.none,
+                  indicatorColor: Colors.white.withValues(alpha: 0.14),
+                  unselectedIconTheme: IconThemeData(
+                    color: Colors.white.withValues(alpha: 0.70),
+                  ),
+                  selectedIconTheme: IconThemeData(color: ext.accentYellow),
                   leading: Padding(
                     padding: const EdgeInsets.only(top: 12, bottom: 16),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => context.go(AppRoutes.home),
-                      child: const BrandLogoBadge(size: 40, padding: 5),
+                      child: const BrandLogoBadge(
+                        size: 40,
+                        padding: 5,
+                        onDark: true,
+                      ),
                     ),
                   ),
                   onDestinationSelected: (idx) {
@@ -171,7 +182,7 @@ class _AppShellState extends State<AppShell> {
                               message: item.label,
                               child: Icon(
                                 item.selectedIcon,
-                                color: scheme.primary,
+                                color: ext.accentYellow,
                               ),
                             ),
                           ),

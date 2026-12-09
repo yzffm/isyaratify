@@ -14,6 +14,7 @@ import '../../widgets/common/section_header.dart';
 import '../../widgets/common/stat_chip.dart';
 import '../../widgets/common/state_views.dart';
 import '../../widgets/common/status_pill.dart';
+import '../../widgets/brand/hero_pattern.dart';
 
 /// Banner sambutan utama di bagian atas Dashboard dengan tombol aksi cepat.
 class DashboardWelcomeBanner extends StatelessWidget {
@@ -44,6 +45,7 @@ class DashboardWelcomeBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
+      foregroundDecoration: const HeroPatternDecoration(radius: 24),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: const LinearGradient(

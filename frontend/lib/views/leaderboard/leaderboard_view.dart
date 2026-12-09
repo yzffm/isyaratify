@@ -12,6 +12,7 @@ import '../../models/progress_model.dart';
 import '../../widgets/common/app_card.dart';
 import '../../widgets/common/state_views.dart';
 import '../../widgets/common/status_pill.dart';
+import '../../widgets/brand/hero_pattern.dart';
 
 /// Data contoh lokal untuk melengkapi podium ketika baris komunitas dari
 /// Supabase/lokal masih kurang dari 3 pembelajar.
@@ -469,6 +470,7 @@ class _CurrentUserRankBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(22),
+      foregroundDecoration: const HeroPatternDecoration(radius: 22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
