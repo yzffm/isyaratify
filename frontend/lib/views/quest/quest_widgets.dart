@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/confetti_helper.dart';
 import '../../models/progress_model.dart';
 import '../../models/quest_model.dart';
 import '../../widgets/common/app_card.dart';
@@ -484,7 +485,10 @@ class QuestItemCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: FilledButton.tonalIcon(
-                onPressed: onPracticeTap,
+                onPressed: () {
+                  ConfettiHelper.celebrate(context);
+                  onPracticeTap();
+                },
                 icon: const Icon(Icons.play_arrow_rounded, size: 18),
                 label: const Text('Latih Sekarang'),
               ),
