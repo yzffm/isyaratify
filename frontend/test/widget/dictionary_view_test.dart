@@ -5,6 +5,7 @@ import 'package:isyaratify/controllers/dictionary_controller.dart';
 import 'package:isyaratify/core/routing/app_routes.dart';
 import 'package:isyaratify/core/theme/app_theme.dart';
 import 'package:isyaratify/services/supabase_service.dart';
+import 'package:isyaratify/views/dictionary/dictionary_detail_view.dart';
 import 'package:isyaratify/views/dictionary/dictionary_view.dart';
 import 'package:isyaratify/views/dictionary/dictionary_widgets.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +22,16 @@ Widget _buildDictionaryTestHarness({
       GoRoute(
         path: AppRoutes.dictionary,
         builder: (context, state) => const Scaffold(body: DictionaryView()),
+        routes: [
+          GoRoute(
+            path: ':letter',
+            builder: (context, state) => Scaffold(
+              body: DictionaryDetailView(
+                letterCode: state.pathParameters['letter'] ?? '',
+              ),
+            ),
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.practice,
@@ -44,7 +55,7 @@ Widget _buildDictionaryTestHarness({
 
 void main() {
   testWidgets(
-    'DictionaryView desktop menampilkan grid huruf, panel inspektor, filter, dan reset pencarian',
+    'DictionaryView desktop menampilkan grid huruf, banner sumber, filter, reset pencarian, dan navigasi ke detail',
     (tester) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -62,17 +73,7 @@ void main() {
       expect(find.text('Kamus Alfabet BISINDO'), findsOneWidget);
       expect(find.textContaining('A–Z'), findsOneWidget);
       expect(find.text('Semua (26)'), findsOneWidget);
-      expect(find.text('Latih Huruf A di Kamera'), findsOneWidget);
-
-      final tileB = find.ancestor(
-        of: find.text('B'),
-        matching: find.byType(DictionaryLetterTile),
-      );
-      expect(tileB, findsOneWidget);
-      await tester.tap(tileB);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Latih Huruf B di Kamera'), findsOneWidget);
+      expect(find.byType(DictionarySourceBanner), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ChoiceChip, '2 Tangan'));
       await tester.pumpAndSettle();
@@ -90,19 +91,26 @@ void main() {
       await tester.tap(find.text('Reset Filter'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Latih Huruf B di Kamera'), findsOneWidget);
-      expect(
-        find.ancestor(
-          of: find.text('A'),
-          matching: find.byType(DictionaryLetterTile),
-        ),
-        findsOneWidget,
+      final tileB = find.ancestor(
+        of: find.text('B'),
+        matching: find.byType(DictionaryLetterTile),
       );
+      expect(tileB, findsOneWidget);
+      await tester.ensureVisible(tileB);
+      await tester.tap(tileB);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kembali ke Kamus'), findsOneWidget);
+      expect(find.text('Latih Huruf B di Kamera'), findsOneWidget);
+
+      await tester.tap(find.text('Kembali ke Kamus'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kamus Alfabet BISINDO'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'DictionaryView layar sempit membuka bottom sheet inspektor dan navigasi ke Practice',
+    'DictionaryView layar sempit membuka halaman detail huruf dan navigasi ke Practice',
     (tester) async {
       tester.view.physicalSize = const Size(800, 600);
       tester.view.devicePixelRatio = 1.0;
@@ -121,7 +129,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Pada layar < 1100, panel inspektor tidak ditampilkan inline.
+      // Pada halaman grid kamus, tombol latihan detail belum ditampilkan sebelum huruf diklik.
       expect(find.text('Latih Huruf A di Kamera'), findsNothing);
 
       final tileB = find.ancestor(

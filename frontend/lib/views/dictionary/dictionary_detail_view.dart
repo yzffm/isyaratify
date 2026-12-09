@@ -221,9 +221,7 @@ class _LetterHero extends StatelessWidget {
               children: [
                 Text(
                   'Huruf ke-$position dari $total',
-                  style: AppTextStyles.headlineMd.copyWith(
-                    color: Colors.white,
-                  ),
+                  style: AppTextStyles.headlineMd.copyWith(color: Colors.white),
                 ),
                 const SizedBox(height: 4),
                 Text(

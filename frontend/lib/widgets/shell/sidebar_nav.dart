@@ -294,11 +294,7 @@ class _AboutQuickLink extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             children: [
-              Icon(
-                Icons.groups_outlined,
-                size: 18,
-                color: fg,
-              ),
+              Icon(Icons.groups_outlined, size: 18, color: fg),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

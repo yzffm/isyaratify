@@ -13,8 +13,8 @@ Aplikasi pembelajaran **alfabet BISINDO** (huruf A–Z, gestur statis) berbasis 
 
 | Folder | Isi |
 |---|---|
-| `frontend/` | Aplikasi Flutter satu codebase (Web + Android, MVC + Provider, `go_router`, `dio`, 13 package Flutter Gems) |
-| `ml/` | Notebook riset, laporan audit dataset & evaluasi model, skrip modular Python (`ml/src/`), & paket Hugging Face (`ml/huggingface/`) |
+| `frontend/` | Aplikasi Flutter satu codebase (Web + Android, MVC + Provider, `go_router`, `dio`, 14 package Flutter Gems) |
+| `ml/` | Notebook riset, laporan audit dataset & evaluasi model, skrip modular Python (`ml/src/`), & arsip demo opsional (`ml/huggingface/`) |
 | `supabase/` | Migrasi database PostgreSQL, kebijakan RLS, fungsi RPC atomik `record_practice_attempt`, & `seed.sql` |
 | `scripts/` | Skrip build otomatis (`cloudflare-build.sh`) untuk Cloudflare Workers Builds |
 | `docs/` | Kontrak API (`api-contract.md`), Model Card (`ml-model-card.md`), Rencana Uji (`test-plan.md`), dan ADR (`docs/decisions/`) |
@@ -72,8 +72,8 @@ Repository terhubung langsung dengan **Cloudflare Workers Builds** (`Workers Bui
 - Pada **Authentication → URL Configuration**, atur **Site URL** ke `https://isyaratify.kelompok-2.workers.dev`.
 - Catatan Free Plan: proyek Supabase dapat *auto-pause* setelah 7 hari tanpa aktivitas API; pastikan proyek aktif menjelang demonstrasi.
 
-### 3. Hugging Face Hub (+ Gradio Space Opsional)
-Paket artefak model, Model Card, dan demo Gradio ringan tersedia di `ml/huggingface/`:
+### 3. Artefak Model On-Device (+ Arsip Opsional Hugging Face Hub)
+Aplikasi Web dan Android menjalankan model MLP (`frontend/assets/ml/classifier.json`) dan task MediaPipe secara penuh *on-device* tanpa ketergantungan jaringan ke Hugging Face. Paket arsip opsional untuk Hugging Face Hub dan demo Gradio ringan tersedia di `ml/huggingface/`:
 
 ```bash
 pip install huggingface_hub
@@ -85,7 +85,7 @@ python ml/huggingface/upload_to_hf.py --repo-id <username>/isyaratify-bisindo-ml
 
 ## Package Flutter Gems yang Digunakan
 
-`provider`, `go_router`, `dio`, `intl`, `flutter_animate`, `fl_chart`, `skeletonizer`, `smooth_page_indicator`, `showcaseview`, `google_nav_bar`, `video_player`, `flutter_confetti`, `shared_preferences`.
+`provider`, `go_router`, `dio`, `intl`, `flutter_animate`, `fl_chart`, `skeletonizer`, `smooth_page_indicator`, `showcaseview`, `google_nav_bar`, `video_player`, `flutter_confetti`, `shared_preferences`, `url_launcher`.
 
 ---
 

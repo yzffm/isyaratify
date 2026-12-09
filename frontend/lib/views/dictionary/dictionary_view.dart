@@ -129,19 +129,21 @@ class _DictionaryViewState extends State<DictionaryView> {
                   return SizedBox(
                     width: tileWidth,
                     height: 164,
-                    child: DictionaryLetterTile(
-                      letter: item,
-                      mastery: dictionary.masteryFor(item.letter),
-                      isSelected: false,
-                      onTap: () =>
-                          context.push(AppRoutes.dictionaryLetter(item.letter)),
-                    ).entrance(
-                      context,
-                      // Muncul bergantian; jeda dibatasi agar tidak terlalu lama.
-                      delay: Duration(
-                        milliseconds: 24 * (index > 18 ? 18 : index),
-                      ),
-                    ),
+                    child:
+                        DictionaryLetterTile(
+                          letter: item,
+                          mastery: dictionary.masteryFor(item.letter),
+                          isSelected: false,
+                          onTap: () => context.push(
+                            AppRoutes.dictionaryLetter(item.letter),
+                          ),
+                        ).entrance(
+                          context,
+                          // Muncul bergantian; jeda dibatasi agar tidak terlalu lama.
+                          delay: Duration(
+                            milliseconds: 24 * (index > 18 ? 18 : index),
+                          ),
+                        ),
                   );
                 }).toList(),
               );
