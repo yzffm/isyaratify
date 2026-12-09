@@ -26,6 +26,8 @@
   let visionModule = null;
   let handLandmarker = null;
   let mediaStream = null;
+  let containerElement = null;
+  let activeContainerId = null;
   let videoElement = null;
   let canvasElement = null;
   let rafId = null;
@@ -58,7 +60,30 @@
     applyElementStyles();
   }
 
+  function attachStreamToVideo() {
+    if (!videoElement || !mediaStream) return;
+    if (videoElement.srcObject !== mediaStream) {
+      videoElement.srcObject = mediaStream;
+    }
+    const playPromise = videoElement.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(function (_) {});
+    }
+  }
+
   function ensureContainerElements(containerId) {
+    if (
+      containerElement &&
+      activeContainerId === containerId &&
+      videoElement &&
+      canvasElement
+    ) {
+      applyElementStyles();
+      attachStreamToVideo();
+      setTimeout(attachStreamToVideo, 0);
+      return containerElement;
+    }
+
     let container = document.getElementById(containerId);
     if (!container) {
       container = document.createElement('div');
@@ -73,26 +98,39 @@
       container.innerHTML = '';
     }
 
-    videoElement = document.createElement('video');
-    videoElement.setAttribute('playsinline', 'true');
-    videoElement.setAttribute('autoplay', 'true');
-    videoElement.muted = true;
-    videoElement.style.width = '100%';
-    videoElement.style.height = '100%';
-    videoElement.style.objectFit = 'cover';
+    if (!videoElement) {
+      videoElement = document.createElement('video');
+      videoElement.setAttribute('playsinline', 'true');
+      videoElement.setAttribute('autoplay', 'true');
+      videoElement.muted = true;
+      videoElement.style.width = '100%';
+      videoElement.style.height = '100%';
+      videoElement.style.objectFit = 'cover';
+    }
 
-    canvasElement = document.createElement('canvas');
-    canvasElement.style.position = 'absolute';
-    canvasElement.style.top = '0';
-    canvasElement.style.left = '0';
-    canvasElement.style.width = '100%';
-    canvasElement.style.height = '100%';
-    canvasElement.style.pointerEvents = 'none';
+    if (!canvasElement) {
+      canvasElement = document.createElement('canvas');
+      canvasElement.style.position = 'absolute';
+      canvasElement.style.top = '0';
+      canvasElement.style.left = '0';
+      canvasElement.style.width = '100%';
+      canvasElement.style.height = '100%';
+      canvasElement.style.pointerEvents = 'none';
+    }
 
     applyElementStyles();
 
-    container.appendChild(videoElement);
-    container.appendChild(canvasElement);
+    if (videoElement.parentNode !== container) {
+      container.appendChild(videoElement);
+    }
+    if (canvasElement.parentNode !== container) {
+      container.appendChild(canvasElement);
+    }
+
+    containerElement = container;
+    activeContainerId = containerId;
+    attachStreamToVideo();
+    setTimeout(attachStreamToVideo, 0);
     return container;
   }
 
@@ -244,8 +282,8 @@
       throw err;
     }
 
-    videoElement.srcObject = mediaStream;
-    await videoElement.play();
+    attachStreamToVideo();
+    await videoElement.play().catch(function (_) {});
 
     try {
       await loadHandLandmarker();
@@ -258,11 +296,15 @@
   function start(onFrameJson, onError) {
     cancelLoop();
     lastInferenceTime = 0;
+    attachStreamToVideo();
 
     function loop(now) {
       rafId = window.requestAnimationFrame(loop);
       if (isProcessing) return;
       if (now - lastInferenceTime < MIN_FRAME_INTERVAL_MS) return;
+      if (videoElement && mediaStream && videoElement.paused) {
+        attachStreamToVideo();
+      }
       if (!videoElement || videoElement.readyState < 2 || !handLandmarker) return;
 
       isProcessing = true;
