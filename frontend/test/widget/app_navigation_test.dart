@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isyaratify/app.dart';
 import 'package:isyaratify/core/errors/app_exceptions.dart';
 import 'package:isyaratify/models/hand_landmark_model.dart';
+import 'package:isyaratify/services/classifier_service.dart';
 import 'package:isyaratify/services/hand_tracking_service.dart';
 import 'package:isyaratify/views/practice/practice_view.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeHandTrackingService implements HandTrackingService {
   _FakeHandTrackingService({this.error});
@@ -24,12 +26,20 @@ class _FakeHandTrackingService implements HandTrackingService {
 
   @override
   Future<void> dispose() async {}
+
+  @override
+  Widget buildPreview(BuildContext context) => const SizedBox.shrink();
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
   testWidgets('splash -> login -> dashboard -> kamus & practice -> keluar', (
     tester,
   ) async {
+    await tester.runAsync(() => ClassifierService().initialize());
     await tester.pumpWidget(
       IsyaratifyApp(handTrackingServiceFactory: _FakeHandTrackingService.new),
     );
@@ -37,9 +47,18 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pumpAndSettle();
-    expect(find.text('Lanjut (placeholder)'), findsOneWidget);
+    expect(find.text('Masuk Sekarang'), findsOneWidget);
+    expect(find.text('Lanjut (placeholder)'), findsNothing);
 
-    await tester.tap(find.text('Lanjut (placeholder)'));
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'nama@email.com'),
+      'uji@isyaratify.local',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Minimal 6 karakter'),
+      'rahasia123',
+    );
+    await tester.tap(find.text('Masuk Sekarang'));
     await tester.pumpAndSettle();
     expect(find.text('Dashboard'), findsOneWidget);
 
@@ -63,7 +82,7 @@ void main() {
 
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
-    expect(find.text('Lanjut (placeholder)'), findsOneWidget);
+    expect(find.text('Masuk Sekarang'), findsOneWidget);
   });
 
   testWidgets(

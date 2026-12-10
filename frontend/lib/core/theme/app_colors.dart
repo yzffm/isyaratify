@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 
-/// Palet warna resmi Isyaratify berdasarkan token desain Stitch.
+/// Palet warna Isyaratify: tema **navy** (Midnight → Navy → Harbor) dengan aksen amber.
+///
+/// Nama `headerIndigo` dipertahankan agar tidak mengubah banyak file; nilainya kini navy.
 abstract final class AppColors {
   // Brand & Primary
-  static const Color primary = Color(0xFF453FD6);
-  static const Color primaryContainer = Color(0xFF5F5BF0);
-  static const Color headerIndigo = Color(0xFF5F5BF0);
+  /// Navy paling gelap: dasar sidebar, bottom-nav, dan latar hero.
+  static const Color midnight = Color(0xFF0B1B3F);
+  static const Color primary = Color(0xFF1B3A7A);
+  static const Color primaryContainer = Color(0xFF27489A);
+  static const Color headerIndigo = Color(0xFF14306B);
   static const Color onPrimary = Color(0xFFFFFFFF);
-  static const Color onPrimaryContainer = Color(0xFFF7F3FF);
-  static const Color primaryFixed = Color(0xFFE2DFFF);
-  static const Color primaryFixedDim = Color(0xFFC2C1FF);
-  static const Color onPrimaryFixed = Color(0xFF0D006A);
-  static const Color onPrimaryFixedVariant = Color(0xFF3228C5);
+  static const Color onPrimaryContainer = Color(0xFFEAF0FF);
+  static const Color primaryFixed = Color(0xFFDCE6FA);
+  static const Color primaryFixedDim = Color(0xFFA9BEE8);
+  static const Color onPrimaryFixed = Color(0xFF08183D);
+  static const Color onPrimaryFixedVariant = Color(0xFF1B3A7A);
 
   // Secondary & Accent Yellow
   static const Color secondary = Color(0xFF775A00);
@@ -41,23 +45,23 @@ abstract final class AppColors {
   static const Color feedbackErrorLight = Color(0xFFFEE2E2);
 
   // Surface & Neutrals
-  static const Color surface = Color(0xFFFBF8FF);
-  static const Color surfaceCanvas = Color(0xFFF7F8FC);
+  static const Color surface = Color(0xFFF7F9FE);
+  static const Color surfaceCanvas = Color(0xFFF1F5FB);
   static const Color surfaceCard = Color(0xFFFFFFFF);
   static const Color surfaceContainerLowest = Color(0xFFFFFFFF);
-  static const Color surfaceContainerLow = Color(0xFFF4F2FD);
-  static const Color surfaceContainer = Color(0xFFEEEDF7);
-  static const Color surfaceContainerHigh = Color(0xFFE8E7F1);
-  static const Color surfaceContainerHighest = Color(0xFFE3E1EC);
-  static const Color onSurface = Color(0xFF1A1B22);
-  static const Color onSurfaceVariant = Color(0xFF464555);
-  static const Color outline = Color(0xFF777586);
-  static const Color outlineVariant = Color(0xFFC7C4D7);
-  static const Color borderSubtle = Color(0xFFEDEEF6);
-  static const Color cameraBackdrop = Color(0xFF1E1E2E);
-  static const Color inverseSurface = Color(0xFF2F3038);
-  static const Color inverseOnSurface = Color(0xFFF1EFFA);
-  static const Color inversePrimary = Color(0xFFC2C1FF);
+  static const Color surfaceContainerLow = Color(0xFFEEF2FA);
+  static const Color surfaceContainer = Color(0xFFE7ECF6);
+  static const Color surfaceContainerHigh = Color(0xFFE0E6F2);
+  static const Color surfaceContainerHighest = Color(0xFFD9E0EE);
+  static const Color onSurface = Color(0xFF0E1A33);
+  static const Color onSurfaceVariant = Color(0xFF43506B);
+  static const Color outline = Color(0xFF72809C);
+  static const Color outlineVariant = Color(0xFFC3CDE0);
+  static const Color borderSubtle = Color(0xFFE1E8F4);
+  static const Color cameraBackdrop = Color(0xFF0A1530);
+  static const Color inverseSurface = Color(0xFF1C2B4D);
+  static const Color inverseOnSurface = Color(0xFFEDF1FA);
+  static const Color inversePrimary = Color(0xFFA9BEE8);
 }
 
 /// Ekstensi tema untuk warna semantik kustom Isyaratify di luar [ColorScheme].
@@ -120,16 +124,16 @@ class IsyaratifyColors extends ThemeExtension<IsyaratifyColors> {
     accentYellow: AppColors.accentYellow,
     accentYellowLight: Color(0xFF3B3014),
     onAccentYellowContainer: Color(0xFFFFDF9A),
-    primaryFixed: Color(0xFF2D2A66),
-    onPrimaryFixed: Color(0xFFE2DFFF),
+    primaryFixed: Color(0xFF1F3366),
+    onPrimaryFixed: Color(0xFFDCE6FA),
     success: AppColors.feedbackSuccess,
     successLight: Color(0xFF133320),
     onSuccessContainer: Color(0xFF6BFF8F),
     feedbackError: AppColors.feedbackError,
     feedbackErrorLight: Color(0xFF3E1818),
-    surfaceCanvas: Color(0xFF12131A),
-    surfaceCard: Color(0xFF1A1C26),
-    borderSubtle: Color(0xFF2A2C3B),
+    surfaceCanvas: Color(0xFF081226),
+    surfaceCard: Color(0xFF0F1D3A),
+    borderSubtle: Color(0xFF1E2F55),
     cameraBackdrop: AppColors.cameraBackdrop,
   );
 
