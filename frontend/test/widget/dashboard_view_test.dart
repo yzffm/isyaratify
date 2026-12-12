@@ -96,7 +96,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dashboard'), findsOneWidget);
-      expect(find.textContaining('Halo,'), findsOneWidget);
+      expect(find.textContaining('Halo,', findRichText: true), findsOneWidget);
       expect(find.text('Ringkasan Alfabet BISINDO'), findsOneWidget);
       expect(find.text('Aktivitas Latihan Mingguan'), findsOneWidget);
       expect(find.byType(BarChart), findsOneWidget);
