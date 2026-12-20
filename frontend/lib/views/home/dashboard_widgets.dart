@@ -15,6 +15,7 @@ import '../../widgets/common/stat_chip.dart';
 import '../../widgets/common/state_views.dart';
 import '../../widgets/common/status_pill.dart';
 import '../../widgets/brand/hero_pattern.dart';
+import 'package:animated_text_kit/animated_text_kit.dart';
 
 /// Banner sambutan utama di bagian atas Dashboard dengan tombol aksi cepat.
 class DashboardWelcomeBanner extends StatelessWidget {
@@ -107,11 +108,18 @@ class DashboardWelcomeBanner extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    'Halo, $displayName!',
-                    style: AppTextStyles.headlineLg.copyWith(
-                      color: Colors.white,
-                    ),
+                  AnimatedTextKit(
+                    key: ValueKey(displayName),
+                    isRepeatingAnimation: false,
+                    animatedTexts: [
+                      TypewriterAnimatedText(
+                        'Halo, $displayName!',
+                        textStyle: AppTextStyles.headlineLg.copyWith(
+                          color: Colors.white,
+                        ),
+                        speed: const Duration(milliseconds: 300),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(
