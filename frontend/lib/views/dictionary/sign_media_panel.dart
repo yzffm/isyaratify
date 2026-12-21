@@ -1,3 +1,4 @@
+import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -176,7 +177,7 @@ class _StatusOverlay extends StatelessWidget {
   }
 }
 
-/// Pemutar video loop senyap; resource dilepas pada `dispose()`.
+/// Pemutar video loop senyap dengan kontrol Chewie.
 class SignVideoPlayer extends StatefulWidget {
   const SignVideoPlayer({
     super.key,
@@ -193,8 +194,10 @@ class SignVideoPlayer extends StatefulWidget {
   State<SignVideoPlayer> createState() => _SignVideoPlayerState();
 }
 
+/// Resource dilepas pada `dispose()`.
 class _SignVideoPlayerState extends State<SignVideoPlayer> {
   VideoPlayerController? _controller;
+  ChewieController? _chewie;
   bool _failed = false;
 
   @override
@@ -208,9 +211,16 @@ class _SignVideoPlayerState extends State<SignVideoPlayer> {
     _controller = controller;
     try {
       await controller.initialize();
-      await controller.setLooping(true);
       await controller.setVolume(0);
-      await controller.play();
+      _chewie = ChewieController(
+        videoPlayerController: controller,
+        autoPlay: true,
+        looping: true,
+        allowMuting: false,
+        allowFullScreen: true,
+        allowPlaybackSpeedChanging: true,
+        aspectRatio: controller.value.aspectRatio,
+      );
       if (mounted) setState(() {});
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -219,19 +229,15 @@ class _SignVideoPlayerState extends State<SignVideoPlayer> {
 
   @override
   void dispose() {
+    _chewie?.dispose();
     _controller?.dispose();
     super.dispose();
-  }
-
-  void _togglePlay() {
-    final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
-    setState(() => c.value.isPlaying ? c.pause() : c.play());
   }
 
   @override
   Widget build(BuildContext context) {
     final c = _controller;
+    final chewie = _chewie;
     if (_failed || (c != null && c.value.hasError)) {
       return _StatusOverlay(
         fallback: widget.fallback,
@@ -239,7 +245,7 @@ class _SignVideoPlayerState extends State<SignVideoPlayer> {
         onRetry: widget.onRetry,
       );
     }
-    if (c == null || !c.value.isInitialized) {
+    if (c == null || chewie == null || !c.value.isInitialized) {
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -248,32 +254,9 @@ class _SignVideoPlayerState extends State<SignVideoPlayer> {
         ],
       );
     }
-    return GestureDetector(
-      onTap: _togglePlay,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          ColoredBox(
-            color: Colors.black,
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: SizedBox(
-                width: c.value.size.width,
-                height: c.value.size.height,
-                child: VideoPlayer(c),
-              ),
-            ),
-          ),
-          if (!c.value.isPlaying)
-            const Center(
-              child: Icon(
-                Icons.play_circle_fill_rounded,
-                color: Colors.white,
-                size: 48,
-              ),
-            ),
-        ],
-      ),
+    return ColoredBox(
+      color: Colors.black,
+      child: Chewie(controller: chewie),
     );
   }
 }
